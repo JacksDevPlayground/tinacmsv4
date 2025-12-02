@@ -4,8 +4,10 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "dev:watch": "turbo run dev --parallel",
     "dev:cli": "bun run --filter @tinacms/cli dev",
     "dev:app": "bun run --filter @tinacms/app dev",
+    "dev:tinacms": "bun run --filter tinacms dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",

@@ -1086,6 +1086,29 @@ function injectConfigIntoHtml(
 }
 
 /**
+ * Generate the window config script for admin HTML
+ * Note: Collections with router/urlBuilder functions are imported directly
+ * by the admin app via the virtual:tina-config module in Vite
+ */
+function generateWindowConfig(
+  config: TinaConfig,
+  host: string,
+  port: number,
+): string {
+  const baseConfig = {
+    clientId: config.cloud?.clientId || "local",
+    apiUrl: `http://${host}:${port}/graphql`,
+    branch: config.cloud?.branch || "main",
+    media: {
+      publicFolder: config.local?.media?.publicFolder ?? "public",
+      mediaRoot: config.local?.media?.mediaRoot ?? "",
+    },
+  };
+
+  return `window.__TINA_CONFIG__ = ${JSON.stringify(baseConfig)};`;
+}
+
+/**
  * Extract asset paths from built HTML
  */
 function extractAssetPaths(html: string): {
@@ -1115,15 +1138,7 @@ function generateSmartAdminHtml(
   const jsPath = assets.js || "/admin/assets/index.js";
   const cssPath = assets.css || "/admin/assets/index.css";
 
-  const tinaConfig = JSON.stringify({
-    clientId: config.cloud?.clientId || "local",
-    apiUrl: `http://${host}:${port}/graphql`,
-    branch: config.cloud?.branch || "main",
-    media: {
-      publicFolder: config.local?.media?.publicFolder ?? "public",
-      mediaRoot: config.local?.media?.mediaRoot ?? "",
-    },
-  });
+  const windowConfigScript = generateWindowConfig(config, host, port);
 
   return `<!doctype html>
 <html lang="en">
@@ -1132,9 +1147,7 @@ function generateSmartAdminHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TinaCMS Admin</title>
     <link rel="stylesheet" href="${cssPath}" />
-    <script>
-      window.__TINA_CONFIG__ = ${tinaConfig};
-    </script>
+    <script>${windowConfigScript}</script>
     <style>
       .loading-fallback {
         display: flex;
@@ -1180,23 +1193,15 @@ function generateDevHtml(
   adminDevPort: number,
 ): string {
   const viteUrl = `http://${host}:${adminDevPort}`;
+  const windowConfigScript = generateWindowConfig(config, host, port);
+
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TinaCMS Admin</title>
-    <script>
-      window.__TINA_CONFIG__ = ${JSON.stringify({
-        clientId: config.cloud?.clientId || "local",
-        apiUrl: `http://${host}:${port}/graphql`,
-        branch: config.cloud?.branch || "main",
-        media: {
-          publicFolder: config.local?.media?.publicFolder ?? "public",
-          mediaRoot: config.local?.media?.mediaRoot ?? "",
-        },
-      })};
-    </script>
+    <script>${windowConfigScript}</script>
   </head>
 
   <!-- Vite HMR preamble - must be before body for React Fast Refresh -->
@@ -1239,6 +1244,11 @@ async function startAdminDevServer(
         "--strictPort",
       ],
       cwd: adminAppPackageDir,
+      // Pass the user's project root so virtual:tina-config can find tina/config.ts
+      env: {
+        ...process.env,
+        TINA_PROJECT_ROOT: process.cwd(),
+      },
       stdout: "inherit",
       stderr: "inherit",
     });

@@ -1,5 +1,5 @@
 import { defineFieldPlugin } from "@tinacms/core";
-import React from "react";
+import React, { useState } from "react";
 
 interface SelectOption {
   label: string;
@@ -12,6 +12,8 @@ interface SelectOption {
 export const SelectFieldPlugin = defineFieldPlugin<string>({
   name: "select",
   Component: ({ field, value, onChange, error, disabled }) => {
+    const [isFocused, setIsFocused] = useState(false);
+
     // Normalize options to { label, value } format
     const normalizedOptions: SelectOption[] = (
       (field as any).options || []
@@ -34,9 +36,12 @@ export const SelectFieldPlugin = defineFieldPlugin<string>({
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
               onChange(e.target.value)
             }
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             disabled={disabled}
             style={{
               ...styles.select,
+              ...(isFocused ? styles.selectFocus : {}),
               ...(disabled ? styles.selectDisabled : {}),
               ...(error ? styles.selectError : {}),
             }}
@@ -98,13 +103,17 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "14px",
     fontFamily: "inherit",
     border: "2px solid #d4d4d4",
-    borderRadius: 0,
+    borderRadius: "4px",
     backgroundColor: "#ffffff",
     color: "#0a0a0a",
     outline: "none",
     appearance: "none",
     cursor: "pointer",
-    transition: "border-color 0.1s ease",
+    transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+  },
+  selectFocus: {
+    borderColor: "#3b82f6",
+    boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
   },
   selectDisabled: {
     opacity: 0.5,

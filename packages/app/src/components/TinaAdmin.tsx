@@ -21,6 +21,7 @@ import {
 import { CollectionList } from "./CollectionList";
 import { DocumentEditor } from "./DocumentEditor";
 import { MediaManager } from "./MediaManager";
+import { VisualEditorPreview } from "./VisualEditorPreview";
 import { useQuery } from "@tanstack/react-query";
 import { request, gql } from "graphql-request";
 
@@ -533,6 +534,12 @@ function TinaAdminContent() {
   const selectedDocument = useTinaStore(
     (state: TinaStore) => state.selectedDocument,
   );
+  const selectCollection = useTinaStore(
+    (state: TinaStore) => state.selectCollection,
+  );
+  const selectDocument = useTinaStore(
+    (state: TinaStore) => state.selectDocument,
+  );
 
   const [collectionsSidebarCollapsed, setCollectionsSidebarCollapsed] =
     useState(false);
@@ -544,6 +551,109 @@ function TinaAdminContent() {
   const resizeRef = useRef<HTMLDivElement>(null);
   const minWidth = 320;
   const maxWidth = 800;
+
+  // Get preview URL from config or default to localhost:3000
+  const config = (window as any).__TINA_CONFIG__;
+  const previewUrl = config?.previewUrl || "http://localhost:3000";
+
+  // Fetch collections for visual editor
+  const { data: collectionsData } = useQuery({
+    queryKey: ["collections"],
+    queryFn: async () => {
+      const data = (await request(
+        API_URL,
+        gql`
+          {
+            collections {
+              name
+              label
+              path
+              format
+            }
+          }
+        `,
+      )) as {
+        collections: Array<{
+          name: string;
+          label: string;
+          path: string;
+          format: string;
+        }>;
+      };
+      return data.collections;
+    },
+  });
+
+  // Map collections for visual editor with routers from config
+  const collectionsWithRouters = (collectionsData || []).map((col) => {
+    // Get router from config if available
+    const configCollection = config?.collections?.find(
+      (c: any) => c.name === col.name,
+    );
+    return {
+      ...col,
+      ui: configCollection?.ui,
+    };
+  });
+
+  // Get current form data from store for visual editing sync
+  const activeFormId = useTinaStore((state: TinaStore) => state.activeFormId);
+  const forms = useTinaStore((state: TinaStore) => state.forms);
+  const formSyncVersion = useTinaStore(
+    (state: TinaStore) => state.formSyncVersion,
+  );
+  const activeFormData = activeFormId ? forms[activeFormId]?.values : undefined;
+
+  // Debug: Log form data changes
+  useEffect(() => {
+    console.log("[TinaAdmin] Form data updated:", {
+      activeFormId,
+      hasActiveFormData: !!activeFormData,
+      activeFormData,
+      formsCount: Object.keys(forms).length,
+    });
+  }, [activeFormId, activeFormData, forms]);
+
+  // Debug: Log config and collections to verify urlBuilder is available
+  useEffect(() => {
+    console.log("[TinaAdmin] Window config:", config);
+    console.log("[TinaAdmin] Collections from config:", config?.collections);
+    console.log(
+      "[TinaAdmin] Collections with routers:",
+      collectionsWithRouters,
+    );
+    if (config?.collections?.[0]?.ui?.urlBuilder) {
+      console.log(
+        "[TinaAdmin] urlBuilder is a function:",
+        typeof config.collections[0].ui.urlBuilder,
+      );
+    }
+  }, [config, collectionsWithRouters]);
+
+  // Handle document selection from visual editor
+  const handleDocumentSelect = useCallback(
+    (info: { collection: string; document: string; folder?: string }) => {
+      selectCollection(info.collection);
+      // Build the relative path for the document
+      const docPath = info.folder
+        ? `${info.folder}/${info.document}`
+        : info.document;
+      selectDocument(docPath);
+    },
+    [selectCollection, selectDocument],
+  );
+
+  // Get focusField action from store
+  const focusField = useTinaStore((state: TinaStore) => state.focusField);
+
+  // Handle field selection from visual editor (click-to-edit)
+  const handleFieldSelect = useCallback(
+    (fieldPath: string) => {
+      console.log("[TinaAdmin] Field selected:", fieldPath);
+      focusField(fieldPath);
+    },
+    [focusField],
+  );
 
   // Handle resize drag
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -694,42 +804,18 @@ function TinaAdminContent() {
             )}
           </div>
 
-          {/* Preview iframe area */}
-          <div className="flex-1 bg-gray-200 p-4">
-            <div className="w-full h-full bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-              {/* Placeholder for preview */}
-              <div className="flex items-center justify-center h-full text-gray-400">
-                <div className="text-center">
-                  <svg
-                    className="w-16 h-16 mx-auto mb-4 text-orange-200"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                    />
-                  </svg>
-                  <h3 className="text-lg font-semibold text-gray-600 mb-2">
-                    Visual Editing
-                  </h3>
-                  <p className="text-sm text-gray-400 max-w-sm mx-auto">
-                    Connect your site to enable visual editing. Navigate to a
-                    page in the preview to automatically load the corresponding
-                    content for editing.
-                  </p>
-                </div>
-              </div>
-            </div>
+          {/* Preview iframe area - full bleed */}
+          <div className="flex-1 overflow-hidden">
+            <VisualEditorPreview
+              previewUrl={previewUrl}
+              collections={collectionsWithRouters}
+              onDocumentSelect={handleDocumentSelect}
+              onFieldSelect={handleFieldSelect}
+              currentCollection={selectedCollection ?? undefined}
+              currentDocument={selectedDocument ?? undefined}
+              formData={activeFormData as Record<string, unknown> | undefined}
+              formDataVersion={formSyncVersion}
+            />
           </div>
         </div>
       )}

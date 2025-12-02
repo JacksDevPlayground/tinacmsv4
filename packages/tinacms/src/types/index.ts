@@ -15,6 +15,8 @@ export interface AuthState {
 export interface FormState {
   id: string;
   collectionName: string;
+  /** The document path/filename being edited */
+  documentPath: string;
   values: Record<string, unknown>;
   initialValues: Record<string, unknown>;
   isDirty: boolean;

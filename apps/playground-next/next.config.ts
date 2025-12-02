@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Transpile workspace packages so Next.js can resolve subpath exports
+  transpilePackages: ["tinacms", "@tinacms/core"],
+
   async rewrites() {
     return [
       {

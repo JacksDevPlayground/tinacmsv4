@@ -1,13 +1,68 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "path";
+import { existsSync } from "fs";
 
 // Check if we're building the standalone admin app or the library
 const isAppBuild = process.env.BUILD_APP === "true";
 
+/**
+ * Virtual module plugin to provide the tina config to the admin app.
+ * This allows the admin to import router/urlBuilder functions directly
+ * instead of serializing them as strings.
+ *
+ * The TINA_PROJECT_ROOT environment variable tells us where to find
+ * the user's tina/config.ts file. This is set by the CLI when starting
+ * the Vite dev server from packages/app.
+ */
+function tinaConfigPlugin(): Plugin {
+  const virtualModuleId = "virtual:tina-config";
+  const resolvedVirtualModuleId = "\0" + virtualModuleId;
+
+  // Find the tina config file in the user's project
+  const findTinaConfig = (): string | null => {
+    const extensions = ["ts", "tsx", "js", "jsx"];
+    // Use TINA_PROJECT_ROOT if set (from CLI), otherwise use cwd
+    const projectRoot = process.env.TINA_PROJECT_ROOT || process.cwd();
+
+    for (const ext of extensions) {
+      const configPath = resolve(projectRoot, `tina/config.${ext}`);
+      if (existsSync(configPath)) {
+        return configPath;
+      }
+    }
+    return null;
+  };
+
+  return {
+    name: "tina-config",
+    resolveId(id) {
+      if (id === virtualModuleId) {
+        return resolvedVirtualModuleId;
+      }
+    },
+    load(id) {
+      if (id === resolvedVirtualModuleId) {
+        const configPath = findTinaConfig();
+        if (configPath) {
+          // Re-export the user's tina config
+          console.log(`[tina-config] Loading config from: ${configPath}`);
+          return `export { default } from "${configPath}";`;
+        }
+        // No config found, export empty object
+        console.warn(
+          `[tina-config] No config found. Checked TINA_PROJECT_ROOT: ${process.env.TINA_PROJECT_ROOT}, cwd: ${process.cwd()}`,
+        );
+        return `export default { collections: [] };`;
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
+    tinaConfigPlugin(),
     react({
       // Disable React Compiler in dev mode to avoid preamble detection issues
       babel:

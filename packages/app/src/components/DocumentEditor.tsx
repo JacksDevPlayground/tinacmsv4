@@ -1,5 +1,13 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useForm,
+  Controller,
+  useWatch,
+  type ControllerRenderProps,
+  type FieldValues,
+} from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useTinaStore, type TinaStore, type Revision } from "tinacms";
 import {
   Save,
@@ -17,10 +25,7 @@ import {
 } from "lucide-react";
 import { request, gql } from "graphql-request";
 import type { Field } from "@tinacms/core";
-import {
-  generateSchemaFromFields,
-  validateFormData,
-} from "../utils/validation";
+import { generateSchemaFromFields } from "../utils/validation";
 
 // Temporary hardcoded API URL - in production this would come from config
 const API_URL = "http://localhost:4001/graphql";
@@ -66,6 +71,10 @@ export function DocumentEditor({
     (state: TinaStore) => state.getFieldPlugin,
   );
 
+  // Field focus from visual editing (click-to-edit)
+  const focusedField = useTinaStore((state: TinaStore) => state.focusedField);
+  const focusFieldAction = useTinaStore((state: TinaStore) => state.focusField);
+
   // Draft/revision store actions
   const saveRevision = useTinaStore((state: TinaStore) => state.saveRevision);
   const getRevisionHistory = useTinaStore(
@@ -82,11 +91,20 @@ export function DocumentEditor({
   );
   const loadRevision = useTinaStore((state: TinaStore) => state.loadRevision);
 
-  const [formData, setFormData] = useState<Record<string, any>>({});
-  const [isDirty, setIsDirty] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<
-    Record<string, string>
-  >({});
+  // Form store actions for visual editing sync
+  const registerForm = useTinaStore((state: TinaStore) => state.registerForm);
+  const updateFormValues = useTinaStore(
+    (state: TinaStore) => state.updateFormValues,
+  );
+  const syncFormValues = useTinaStore(
+    (state: TinaStore) => state.syncFormValues,
+  );
+  const unregisterForm = useTinaStore(
+    (state: TinaStore) => state.unregisterForm,
+  );
+  const setActiveForm = useTinaStore((state: TinaStore) => state.setActiveForm);
+
+  // Local UI state
   const [draftStatus, setDraftStatus] = useState<DraftStatus>("idle");
   const [showDraftRestorePrompt, setShowDraftRestorePrompt] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<Record<string, any> | null>(
@@ -100,8 +118,8 @@ export function DocumentEditor({
 
   // Refs for auto-save timer
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const formDataRef = useRef(formData);
-  formDataRef.current = formData;
+  // Track if we just saved to avoid resetting form on cache update
+  const justSavedRef = useRef(false);
 
   // Form ID for draft storage
   const formId =
@@ -144,8 +162,14 @@ export function DocumentEditor({
     enabled: !!selectedCollection,
   });
 
-  // Fetch the document data - depends on collection schema being loaded first
-  const { data: document, isLoading } = useQuery({
+  // Generate validation schema from collection fields
+  const validationSchema = useMemo(() => {
+    if (!collection?.fields) return null;
+    return generateSchemaFromFields(collection.fields);
+  }, [collection?.fields]);
+
+  // Fetch the document data
+  const { data: documentData, isLoading } = useQuery({
     queryKey: [
       "document",
       selectedCollection,
@@ -156,13 +180,12 @@ export function DocumentEditor({
       if (!selectedCollection || !selectedDocument || !collection?.fields)
         return null;
 
-      // Build GraphQL query dynamically based on collection
       const collectionTypeName = selectedCollection
         .split(/[-_\s]/)
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join("");
 
-      // Build field selection from collection schema (exclude complex types for now)
+      // Build field selection from collection schema
       const fieldNames = collection.fields
         .filter((f: any) => !["object", "rich-text"].includes(f.type))
         .map((f: any) => f.name)
@@ -193,49 +216,184 @@ export function DocumentEditor({
     enabled: !!selectedCollection && !!selectedDocument && !!collection?.fields,
   });
 
-  // Check for existing draft when document loads
+  // Extract initial values from document (exclude _sys)
+  const initialValues = useMemo(() => {
+    if (!documentData) return {};
+    const { _sys, ...fields } = documentData;
+    return fields;
+  }, [documentData]);
+
+  // Initialize React Hook Form
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty, isSubmitting },
+    getValues,
+    setValue,
+  } = useForm({
+    resolver: validationSchema ? zodResolver(validationSchema) : undefined,
+    defaultValues: initialValues,
+    mode: "onChange",
+  });
+
+  // Watch all form values for syncing to store
+  const watchedValues = useWatch({ control });
+
+  // Reset form when document changes (but not after save)
   useEffect(() => {
-    if (!document || !formId) return;
+    // Skip reset if we just saved - the cache was updated directly
+    if (justSavedRef.current) {
+      justSavedRef.current = false;
+      return;
+    }
 
-    const { _sys, ...serverFields } = document;
+    if (documentData) {
+      const { _sys, ...fields } = documentData;
 
-    // Check if there's a saved draft for this document
-    const revisions = getRevisionHistory(formId);
-    const latestDraft = revisions[0];
+      // Check for existing draft
+      if (formId) {
+        const revisions = getRevisionHistory(formId);
+        const latestDraft = revisions[0];
 
-    if (
-      latestDraft &&
-      latestDraft.timestamp > Date.now() - 24 * 60 * 60 * 1000
-    ) {
-      // Draft exists and is less than 24 hours old
-      // Check if draft differs from server version
-      const draftValues = latestDraft.values as Record<string, any>;
-      const hasDifferences = Object.keys(draftValues).some(
-        (key) =>
-          JSON.stringify(draftValues[key]) !==
-          JSON.stringify(serverFields[key]),
-      );
+        if (
+          latestDraft &&
+          latestDraft.timestamp > Date.now() - 24 * 60 * 60 * 1000
+        ) {
+          const draftValues = latestDraft.values as Record<string, any>;
+          const hasDifferences = Object.keys(draftValues).some(
+            (key) =>
+              JSON.stringify(draftValues[key]) !== JSON.stringify(fields[key]),
+          );
 
-      if (hasDifferences) {
-        // Show prompt to restore draft
-        setPendingDraft(draftValues);
-        setShowDraftRestorePrompt(true);
-        setFormData(serverFields); // Load server version by default
-      } else {
-        // Draft matches server, just load server version
-        setFormData(serverFields);
+          if (hasDifferences) {
+            setPendingDraft(draftValues);
+            setShowDraftRestorePrompt(true);
+          }
+        }
+      }
+
+      reset(fields);
+    }
+  }, [documentData, formId, getRevisionHistory, reset]);
+
+  // Register/unregister form in store for visual editing sync
+  useEffect(() => {
+    if (!formId || !selectedCollection || !selectedDocument) return;
+
+    const currentValues = getValues();
+    registerForm({
+      id: formId,
+      collectionName: selectedCollection,
+      documentPath: selectedDocument,
+      values: currentValues,
+      initialValues: initialValues,
+      isDirty: false,
+      isSubmitting: false,
+      errors: {},
+    });
+    setActiveForm(formId);
+
+    return () => {
+      unregisterForm(formId);
+      setActiveForm(null);
+    };
+  }, [
+    formId,
+    selectedCollection,
+    selectedDocument,
+    registerForm,
+    unregisterForm,
+    setActiveForm,
+    getValues,
+    initialValues,
+  ]);
+
+  // Sync form values to store when they change (for visual editing)
+  useEffect(() => {
+    if (formId && watchedValues && Object.keys(watchedValues).length > 0) {
+      console.log("[DocumentEditor] Syncing form values to store:", {
+        formId,
+        values: watchedValues,
+      });
+      updateFormValues(formId, watchedValues as Record<string, unknown>);
+    }
+  }, [formId, watchedValues, updateFormValues]);
+
+  // Focus field when clicked in preview (click-to-edit)
+  useEffect(() => {
+    if (!focusedField) return;
+
+    // Parse array field paths like "tags[0]" or "authors[1].name"
+    const arrayMatch = focusedField.match(
+      /^([a-zA-Z_][a-zA-Z0-9_]*)\[(\d+)\](.*)$/,
+    );
+
+    let fieldWrapper: Element | null = null;
+    let targetInput:
+      | HTMLInputElement
+      | HTMLTextAreaElement
+      | HTMLSelectElement
+      | null = null;
+
+    if (arrayMatch && arrayMatch[1] && arrayMatch[2]) {
+      // Array field: e.g., "tags[0]" -> fieldName="tags", index=0
+      const fieldName = arrayMatch[1];
+      const index = parseInt(arrayMatch[2], 10);
+
+      // Find the array field wrapper
+      fieldWrapper = document.querySelector(`[data-field-name="${fieldName}"]`);
+
+      if (fieldWrapper) {
+        // Find all focusable inputs in the array field and select the one at the index
+        const inputs = fieldWrapper.querySelectorAll("input, textarea, select");
+        if (inputs[index]) {
+          targetInput = inputs[index] as
+            | HTMLInputElement
+            | HTMLTextAreaElement
+            | HTMLSelectElement;
+        }
       }
     } else {
-      // No recent draft, load server version
-      setFormData(serverFields);
-    }
-  }, [document, formId, getRevisionHistory]);
+      // Regular field
+      fieldWrapper = document.querySelector(
+        `[data-field-name="${focusedField}"]`,
+      );
 
-  // Generate validation schema from collection fields - MUST be before any returns
-  const validationSchema = useMemo(() => {
-    if (!collection?.fields) return null;
-    return generateSchemaFromFields(collection.fields);
-  }, [collection?.fields]);
+      if (fieldWrapper) {
+        // Look for input, textarea, select, or contenteditable elements
+        targetInput = fieldWrapper.querySelector(
+          'input, textarea, select, [contenteditable="true"]',
+        ) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+      }
+    }
+
+    if (fieldWrapper) {
+      fieldWrapper.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      // Focus the input after scroll completes
+      setTimeout(() => {
+        if (targetInput) {
+          targetInput.focus();
+          // Move cursor to end of text (for input/textarea only)
+          if (
+            targetInput.tagName === "INPUT" ||
+            targetInput.tagName === "TEXTAREA"
+          ) {
+            const len = (targetInput as HTMLInputElement | HTMLTextAreaElement)
+              .value.length;
+            (
+              targetInput as HTMLInputElement | HTMLTextAreaElement
+            ).setSelectionRange(len, len);
+          }
+          // For select elements, the focus itself is enough - the blue border will show
+        }
+      }, 150);
+    }
+
+    // Clear the focused field after processing
+    focusFieldAction(null);
+  }, [focusedField, focusFieldAction]);
 
   // Auto-save draft function
   const saveDraft = useCallback(() => {
@@ -243,36 +401,32 @@ export function DocumentEditor({
 
     setDraftStatus("saving");
 
-    // Save to revision store (which persists to localStorage)
+    const currentValues = getValues();
     saveRevision(
       formId,
       selectedCollection,
       selectedDocument,
-      formDataRef.current,
+      currentValues,
       undefined,
-      true, // autoSave flag
+      true,
     );
 
-    // Show saved status briefly
     setDraftStatus("saved");
     setTimeout(() => {
       setDraftStatus("idle");
     }, 2000);
-  }, [formId, selectedCollection, selectedDocument, saveRevision]);
+  }, [formId, selectedCollection, selectedDocument, saveRevision, getValues]);
 
-  // Schedule auto-save when form changes
+  // Schedule auto-save when form is dirty
   useEffect(() => {
     if (!isDirty || !autoSaveEnabled) return;
 
-    // Clear existing timer
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
 
-    // Set pending status
     setDraftStatus("pending");
 
-    // Schedule new auto-save
     autoSaveTimerRef.current = setTimeout(() => {
       saveDraft();
     }, AUTO_SAVE_DELAY);
@@ -282,9 +436,9 @@ export function DocumentEditor({
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [formData, isDirty, autoSaveEnabled, saveDraft]);
+  }, [watchedValues, isDirty, autoSaveEnabled, saveDraft]);
 
-  // Save mutation - MUST be before any returns
+  // Save mutation
   const saveMutation = useMutation({
     mutationFn: async (data: Record<string, any>) => {
       if (!selectedCollection || !selectedDocument) {
@@ -302,81 +456,60 @@ export function DocumentEditor({
         }
       `;
 
-      return request(API_URL, mutation, {
+      await request(API_URL, mutation, {
         relativePath: selectedDocument,
         data: JSON.stringify(data),
       });
+
+      // Return the saved data so we can update the cache
+      return data;
     },
-    onSuccess: () => {
-      // Invalidate document query to refetch fresh data
-      queryClient.invalidateQueries({
-        queryKey: ["document", selectedCollection, selectedDocument],
-      });
-      setIsDirty(false);
+    onSuccess: (savedData) => {
+      // Mark that we just saved so the reset effect skips
+      justSavedRef.current = true;
+
+      // Instead of invalidating (which triggers refetch and resets form),
+      // update the cache directly with the saved data to preserve the preview
+      queryClient.setQueryData(
+        ["document", selectedCollection, selectedDocument, collection?.fields],
+        (oldData: any) => {
+          if (!oldData) return oldData;
+          // Merge saved data with existing _sys info
+          return {
+            ...oldData,
+            ...savedData,
+          };
+        },
+      );
+
+      // Reset the form's dirty state without changing values
+      // This marks the current values as the new "initial" values
+      reset(savedData, { keepValues: true });
+
+      // Force sync to iframe after save
+      // Since reset with keepValues doesn't trigger useWatch,
+      // we need to manually update the store to notify the iframe
+      if (formId) {
+        syncFormValues(formId, savedData);
+      }
+
       setDraftStatus("idle");
 
-      // Clear drafts for this document since we've saved to server
       if (formId) {
         clearRevisions(formId);
       }
     },
   });
 
-  // Event handlers
-  const handleFieldChange = (key: string, value: any) => {
-    const newFormData = { ...formData, [key]: value };
-    setFormData(newFormData);
-    setIsDirty(true);
-
-    // Broadcast form changes for visual editing
-    if (window.parent !== window) {
-      window.parent.postMessage(
-        {
-          type: "tina:formChange",
-          collection: selectedCollection,
-          document: selectedDocument,
-          formData: newFormData,
-        },
-        "*",
-      );
-    }
-
-    // Clear validation error for this field when user changes it
-    if (validationErrors[key]) {
-      setValidationErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[key];
-        return newErrors;
-      });
-    }
-  };
-
-  const handleSave = async () => {
-    // Validate form data before saving
-    if (validationSchema) {
-      const validation = validateFormData(validationSchema, formData);
-
-      if (!validation.success) {
-        setValidationErrors(validation.errors);
-        return;
-      }
-
-      // Clear validation errors if validation passes
-      setValidationErrors({});
-    }
-
-    saveMutation.mutate(formData);
+  // Form submission handler
+  const onSubmit = (data: Record<string, any>) => {
+    saveMutation.mutate(data);
   };
 
   const handleReset = () => {
-    if (!document) return;
-    const { _sys, ...fields } = document;
-    setFormData(fields);
-    setIsDirty(false);
-    setValidationErrors({});
+    reset(initialValues);
     setDraftStatus("idle");
 
-    // Clear any pending auto-save
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
@@ -384,8 +517,22 @@ export function DocumentEditor({
 
   const handleRestoreDraft = () => {
     if (pendingDraft) {
-      setFormData(pendingDraft);
-      setIsDirty(true);
+      // Check if restored draft differs from the saved document (initialValues)
+      const hasDifferencesFromSaved = Object.keys(pendingDraft).some(
+        (key) =>
+          JSON.stringify(pendingDraft[key]) !==
+          JSON.stringify(initialValues[key]),
+      );
+
+      if (hasDifferencesFromSaved) {
+        // Use setValue to mark form as dirty when draft differs from saved
+        Object.entries(pendingDraft).forEach(([key, value]) => {
+          setValue(key, value, { shouldDirty: true });
+        });
+      } else {
+        reset(pendingDraft);
+      }
+
       setShowDraftRestorePrompt(false);
       setPendingDraft(null);
     }
@@ -416,27 +563,39 @@ export function DocumentEditor({
     return `${days}d ago`;
   };
 
-  // Format full timestamp
   const formatTimestamp = (timestamp: number) => {
     return new Date(timestamp).toLocaleString();
   };
 
-  // Handle revision selection for diff view
   const handleViewDiff = (revision: Revision) => {
     setSelectedRevision(revision);
     setShowDiffView(true);
   };
 
-  // Handle restoring a revision
   const handleRestoreRevision = (revision: Revision) => {
     const values = revision.values as Record<string, any>;
-    setFormData(values);
-    setIsDirty(true);
+
+    // Check if restored values differ from the saved document (initialValues)
+    const hasDifferencesFromSaved = Object.keys(values).some(
+      (key) =>
+        JSON.stringify(values[key]) !== JSON.stringify(initialValues[key]),
+    );
+
+    if (hasDifferencesFromSaved) {
+      // Use setValue for each field to mark form as dirty
+      // This ensures the Save button is enabled when restored values differ from saved
+      Object.entries(values).forEach(([key, value]) => {
+        setValue(key, value, { shouldDirty: true });
+      });
+    } else {
+      // Values match saved state, just reset normally
+      reset(values);
+    }
+
     setShowRevisionPanel(false);
     setSelectedRevision(null);
   };
 
-  // Handle deleting a revision
   const handleDeleteRevision = (revisionId: string) => {
     deleteRevision(revisionId);
     if (selectedRevision?.id === revisionId) {
@@ -445,36 +604,38 @@ export function DocumentEditor({
     }
   };
 
-  // Get diff between current form and revision
   const getDiff = (revision: Revision) => {
     const revisionValues = revision.values as Record<string, any>;
+    // Compare revision against the SAVED state (initialValues), not current form values
+    // This shows what would change if you restore this revision
+    const savedValues = initialValues;
     const fields = collection?.fields || [];
     const diffs: Array<{
       field: string;
       label: string;
-      current: any;
+      saved: any;
       revision: any;
       status: "added" | "removed" | "changed" | "unchanged";
     }> = [];
 
     for (const field of fields) {
-      const currentValue = formData[field.name];
+      const savedValue = savedValues[field.name];
       const revisionValue = revisionValues[field.name];
-      const currentStr = JSON.stringify(currentValue);
+      const savedStr = JSON.stringify(savedValue);
       const revisionStr = JSON.stringify(revisionValue);
 
       let status: "added" | "removed" | "changed" | "unchanged" = "unchanged";
-      if (currentStr !== revisionStr) {
+      if (savedStr !== revisionStr) {
         if (
-          revisionValue === undefined ||
-          revisionValue === null ||
-          revisionValue === ""
+          savedValue === undefined ||
+          savedValue === null ||
+          savedValue === ""
         ) {
           status = "added";
         } else if (
-          currentValue === undefined ||
-          currentValue === null ||
-          currentValue === ""
+          revisionValue === undefined ||
+          revisionValue === null ||
+          revisionValue === ""
         ) {
           status = "removed";
         } else {
@@ -485,7 +646,7 @@ export function DocumentEditor({
       diffs.push({
         field: field.name,
         label: field.label || field.name,
-        current: currentValue,
+        saved: savedValue,
         revision: revisionValue,
         status,
       });
@@ -494,7 +655,7 @@ export function DocumentEditor({
     return diffs;
   };
 
-  // Conditional renders AFTER all hooks
+  // Conditional renders
   if (isLoading) {
     return (
       <div className="flex flex-col h-full bg-white">
@@ -507,7 +668,7 @@ export function DocumentEditor({
     );
   }
 
-  if (!document) {
+  if (!documentData) {
     return (
       <div className="flex flex-col h-full bg-white">
         <div className="flex flex-col items-center justify-center h-full gap-2">
@@ -522,7 +683,6 @@ export function DocumentEditor({
     );
   }
 
-  // Draft status indicator text
   const getDraftStatusDisplay = () => {
     switch (draftStatus) {
       case "pending":
@@ -576,12 +736,11 @@ export function DocumentEditor({
 
       {/* Header with Document Info */}
       <header className="flex flex-col border-b border-gray-200 bg-white">
-        {/* Top row: Document title and path */}
         <div className="flex items-start justify-between px-4 pt-4 pb-2">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <h1 className="text-sm font-bold uppercase tracking-wide text-gray-900 truncate">
-                {document._sys.basename}
+                {documentData._sys.basename}
               </h1>
               {isDirty && (
                 <span
@@ -591,8 +750,7 @@ export function DocumentEditor({
               )}
             </div>
             <div className="flex items-center gap-2 text-[10px] text-gray-500 font-mono">
-              <span className="truncate">{document._sys.relativePath}</span>
-              {/* Draft status indicator */}
+              <span className="truncate">{documentData._sys.relativePath}</span>
               {draftStatusDisplay && (
                 <span className="flex items-center gap-1.5 whitespace-nowrap">
                   <span className="text-gray-300">|</span>
@@ -619,7 +777,6 @@ export function DocumentEditor({
           )}
         </div>
 
-        {/* Bottom row: Action buttons */}
         <div className="flex items-center gap-2 px-4 pb-3">
           <button
             className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-100 transition-colors rounded"
@@ -646,17 +803,20 @@ export function DocumentEditor({
       </header>
 
       {/* Form Content */}
-      <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex-1 overflow-y-auto p-6 bg-gray-50"
+      >
         {/* Validation Error Summary */}
-        {Object.keys(validationErrors).length > 0 && (
+        {Object.keys(errors).length > 0 && (
           <div className="bg-red-50 border-2 border-red-600 p-4 mb-6 rounded-lg">
             <h3 className="text-red-600 text-xs font-semibold uppercase tracking-widest mb-2">
               VALIDATION ERRORS
             </h3>
             <ul className="list-none pl-0 text-red-600 text-xs font-mono">
-              {Object.entries(validationErrors).map(([field, error]) => (
+              {Object.entries(errors).map(([field, error]) => (
                 <li key={field} className="mb-1">
-                  • {field}: {error}
+                  • {field}: {(error as any)?.message || "Invalid value"}
                 </li>
               ))}
             </ul>
@@ -675,68 +835,77 @@ export function DocumentEditor({
           </div>
         )}
 
-        {/* All fields in a single form */}
+        {/* All fields using Controller */}
         <div className="space-y-6">
           {collection?.fields?.map((field: Field) => {
             const plugin = getFieldPlugin(field.component || field.type);
-            const fieldError = validationErrors[field.name];
+            const fieldError = errors[field.name];
 
             return (
-              <div key={field.name}>
-                {!plugin ? (
-                  // Fallback to basic text input
-                  <div className="space-y-2">
-                    <label
-                      htmlFor={field.name}
-                      className="block text-xs font-semibold uppercase tracking-wide text-gray-700"
-                    >
-                      {field.label || field.name}
-                      {field.required && (
-                        <span className="text-red-600 ml-1">*</span>
-                      )}
-                    </label>
-                    <input
-                      id={field.name}
-                      type="text"
-                      value={formData[field.name] ?? ""}
-                      onChange={(e) =>
-                        handleFieldChange(field.name, e.target.value)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 focus:border-[#EC4815] focus:outline-none text-sm font-mono rounded"
-                    />
-                    {fieldError && (
-                      <p className="text-red-600 text-xs mt-1 font-mono">
-                        {fieldError}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  // Use plugin component
-                  <>
-                    {(() => {
-                      const FieldComponent = plugin.Component;
+              <div key={field.name} data-field-name={field.name}>
+                <Controller
+                  name={field.name}
+                  control={control}
+                  render={({
+                    field: controllerField,
+                  }: {
+                    field: ControllerRenderProps<FieldValues, string>;
+                  }) => {
+                    if (!plugin) {
+                      // Fallback to basic text input
                       return (
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={field.name}
+                            className="block text-xs font-semibold uppercase tracking-wide text-gray-700"
+                          >
+                            {field.label || field.name}
+                            {field.required && (
+                              <span className="text-red-600 ml-1">*</span>
+                            )}
+                          </label>
+                          <input
+                            id={field.name}
+                            type="text"
+                            value={controllerField.value ?? ""}
+                            onChange={(e) =>
+                              controllerField.onChange(e.target.value)
+                            }
+                            onBlur={controllerField.onBlur}
+                            className="w-full px-3 py-2 border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none text-sm font-mono rounded transition-all"
+                          />
+                          {fieldError && (
+                            <p className="text-red-600 text-xs mt-1 font-mono">
+                              {(fieldError as any)?.message || "Invalid value"}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // Use plugin component
+                    const FieldComponent = plugin.Component;
+                    return (
+                      <>
                         <FieldComponent
                           field={field}
-                          value={formData[field.name]}
-                          onChange={(value: any) =>
-                            handleFieldChange(field.name, value)
+                          value={controllerField.value}
+                          onChange={controllerField.onChange}
+                          error={
+                            fieldError
+                              ? (fieldError as any)?.message || "Invalid value"
+                              : undefined
                           }
                         />
-                      );
-                    })()}
-                    {fieldError && (
-                      <p className="text-red-600 text-xs mt-2 font-mono">
-                        {fieldError}
-                      </p>
-                    )}
-                  </>
-                )}
+                      </>
+                    );
+                  }}
+                />
               </div>
             );
           })}
         </div>
-      </div>
+      </form>
 
       {/* Footer with Save Button */}
       <footer className="flex items-center justify-between p-4 border-t border-gray-200 bg-white">
@@ -759,25 +928,28 @@ export function DocumentEditor({
         <div className="flex gap-2">
           {isDirty && (
             <button
+              type="button"
               className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors rounded"
               onClick={handleReset}
-              disabled={saveMutation.isPending}
+              disabled={isSubmitting || saveMutation.isPending}
             >
               DISCARD
             </button>
           )}
           <button
+            type="submit"
+            form="document-form"
             className="flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white bg-[#EC4815] hover:bg-[#d63d0f] disabled:opacity-50 disabled:cursor-not-allowed transition-colors rounded"
-            onClick={handleSave}
-            disabled={!isDirty || saveMutation.isPending}
+            onClick={handleSubmit(onSubmit)}
+            disabled={!isDirty || isSubmitting || saveMutation.isPending}
             aria-label="Save document"
           >
-            {saveMutation.isPending ? (
+            {isSubmitting || saveMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Save className="h-4 w-4" />
             )}
-            {saveMutation.isPending ? "SAVING..." : "SAVE"}
+            {isSubmitting || saveMutation.isPending ? "SAVING..." : "SAVE"}
           </button>
         </div>
       </footer>
@@ -876,97 +1048,115 @@ export function DocumentEditor({
           onClick={() => setShowDiffView(false)}
         >
           <div
-            className="bg-white w-full max-w-6xl max-h-[90vh] rounded-lg shadow-2xl flex flex-col"
+            className="bg-white w-full max-w-4xl max-h-[90vh] rounded-lg shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900">
-                Compare: Current vs{" "}
-                {formatRelativeTime(selectedRevision.timestamp)}
-              </h2>
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900">
+                  Revision vs Saved
+                </h2>
+                <p className="text-xs text-gray-500 font-mono mt-1">
+                  Showing changes from saved state to revision (
+                  {formatRelativeTime(selectedRevision.timestamp)})
+                </p>
+              </div>
               <button
-                className="px-2 py-1 text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="px-2 py-1 text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors rounded"
                 onClick={() => setShowDiffView(false)}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="bg-gray-100 p-2 mb-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-700">
-                      Revision ({formatRelativeTime(selectedRevision.timestamp)}
-                      )
-                    </p>
-                  </div>
-                  {getDiff(selectedRevision).map((diff) => (
-                    <div key={diff.field} className="mb-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-gray-700 mb-1">
-                        {diff.label}
-                      </p>
-                      <div
-                        className={`p-3 border font-mono text-xs whitespace-pre-wrap break-words ${
-                          diff.status === "added"
-                            ? "bg-red-50 border-red-300 text-red-900"
-                            : diff.status === "removed"
-                              ? "bg-green-50 border-green-300 text-green-900"
-                              : diff.status === "changed"
-                                ? "bg-yellow-50 border-yellow-300 text-yellow-900"
-                                : "bg-gray-50 border-gray-300 text-gray-700"
-                        }`}
-                      >
-                        {diff.revision !== undefined && diff.revision !== null
-                          ? typeof diff.revision === "object"
-                            ? JSON.stringify(diff.revision, null, 2)
-                            : String(diff.revision)
-                          : "(empty)"}
+            <div className="flex-1 overflow-y-auto">
+              <div className="font-mono text-sm">
+                {getDiff(selectedRevision).map((diff) => {
+                  if (diff.status === "unchanged") return null;
+
+                  const formatValue = (val: any) => {
+                    if (val === undefined || val === null || val === "")
+                      return "(empty)";
+                    if (typeof val === "object")
+                      return JSON.stringify(val, null, 2);
+                    return String(val);
+                  };
+
+                  const savedLines = formatValue(diff.saved).split("\n");
+                  const revisionLines = formatValue(diff.revision).split("\n");
+
+                  return (
+                    <div key={diff.field} className="border-b border-gray-200">
+                      {/* Field header */}
+                      <div className="bg-gray-100 px-4 py-2 border-b border-gray-200">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-gray-700">
+                          {diff.label}
+                        </span>
+                        <span className="ml-2 text-xs text-gray-500">
+                          {diff.status === "added" && "(added)"}
+                          {diff.status === "removed" && "(removed)"}
+                          {diff.status === "changed" && "(modified)"}
+                        </span>
+                      </div>
+
+                      {/* Diff lines */}
+                      <div className="divide-y divide-gray-100">
+                        {/* Show removed lines (from saved - what will be replaced) */}
+                        {(diff.status === "removed" ||
+                          diff.status === "changed") &&
+                          savedLines.map((line, i) => (
+                            <div
+                              key={`s-${i}`}
+                              className="flex bg-red-50 text-red-900"
+                            >
+                              <span className="w-8 flex-shrink-0 text-center text-red-400 bg-red-100 select-none py-1">
+                                -
+                              </span>
+                              <span className="flex-1 px-3 py-1 whitespace-pre-wrap break-words">
+                                {line}
+                              </span>
+                            </div>
+                          ))}
+
+                        {/* Show added lines (from revision - what will be restored) */}
+                        {(diff.status === "added" ||
+                          diff.status === "changed") &&
+                          revisionLines.map((line, i) => (
+                            <div
+                              key={`r-${i}`}
+                              className="flex bg-green-50 text-green-900"
+                            >
+                              <span className="w-8 flex-shrink-0 text-center text-green-400 bg-green-100 select-none py-1">
+                                +
+                              </span>
+                              <span className="flex-1 px-3 py-1 whitespace-pre-wrap break-words">
+                                {line}
+                              </span>
+                            </div>
+                          ))}
                       </div>
                     </div>
-                  ))}
-                </div>
-                <div>
-                  <div className="bg-gray-100 p-2 mb-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-700">
-                      Current (unsaved)
-                    </p>
+                  );
+                })}
+
+                {/* Show message if no changes */}
+                {getDiff(selectedRevision).every(
+                  (d) => d.status === "unchanged",
+                ) && (
+                  <div className="p-8 text-center text-gray-500">
+                    No differences found
                   </div>
-                  {getDiff(selectedRevision).map((diff) => (
-                    <div key={diff.field} className="mb-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-gray-700 mb-1">
-                        {diff.label}
-                      </p>
-                      <div
-                        className={`p-3 border font-mono text-xs whitespace-pre-wrap break-words ${
-                          diff.status === "added"
-                            ? "bg-green-50 border-green-300 text-green-900"
-                            : diff.status === "removed"
-                              ? "bg-red-50 border-red-300 text-red-900"
-                              : diff.status === "changed"
-                                ? "bg-yellow-50 border-yellow-300 text-yellow-900"
-                                : "bg-gray-50 border-gray-300 text-gray-700"
-                        }`}
-                      >
-                        {diff.current !== undefined && diff.current !== null
-                          ? typeof diff.current === "object"
-                            ? JSON.stringify(diff.current, null, 2)
-                            : String(diff.current)
-                          : "(empty)"}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                )}
               </div>
             </div>
             <div className="flex items-center justify-end gap-2 p-4 border-t border-gray-200 bg-gray-50">
               <button
-                className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-200 transition-colors"
+                className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-700 hover:bg-gray-200 transition-colors rounded"
                 onClick={() => setShowDiffView(false)}
               >
                 CLOSE
               </button>
               <button
-                className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white bg-[#EC4815] hover:bg-[#d63d0f] transition-colors"
+                className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white bg-[#EC4815] hover:bg-[#d63d0f] transition-colors rounded"
                 onClick={() => {
                   handleRestoreRevision(selectedRevision);
                   setShowDiffView(false);

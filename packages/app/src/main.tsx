@@ -5,20 +5,39 @@ import { initializeTinaCMS } from "tinacms";
 import { TinaAdmin } from "./components/TinaAdmin";
 import "./styles.css";
 
+// Import the user's tina config via virtual module
+// This provides access to router/urlBuilder functions directly
+import tinaConfig from "virtual:tina-config";
+
 // Initialize TinaCMS field plugins
 initializeTinaCMS();
 
 // Get config from the page or environment
 const getConfig = () => {
   // Config is injected by the CLI server into window.__TINA_CONFIG__
-  const config = (window as any).__TINA_CONFIG__ || {};
+  const windowConfig = (window as any).__TINA_CONFIG__ || {};
   return {
-    clientId: config.clientId || "local",
-    apiUrl: config.apiUrl || "/graphql", // Relative URL since CLI serves both
-    branch: config.branch || "main",
-    token: config.token,
+    clientId: windowConfig.clientId || "local",
+    apiUrl: windowConfig.apiUrl || "/graphql", // Relative URL since CLI serves both
+    branch: windowConfig.branch || "main",
+    token: windowConfig.token,
   };
 };
+
+// Merge window config with imported tina config (for collections with router/urlBuilder)
+const mergeConfigs = () => {
+  const windowConfig = (window as any).__TINA_CONFIG__ || {};
+
+  // Use collections from the imported config (has actual functions)
+  // but keep other settings from window config (apiUrl, etc.)
+  return {
+    ...windowConfig,
+    collections: tinaConfig?.collections || [],
+  };
+};
+
+// Set the merged config back to window for components to access
+(window as any).__TINA_CONFIG__ = mergeConfigs();
 
 const queryClient = new QueryClient({
   defaultOptions: {

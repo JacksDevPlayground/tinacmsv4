@@ -1,5 +1,5 @@
 import { defineFieldPlugin } from "@tinacms/core";
-import React from "react";
+import React, { useState } from "react";
 
 /**
  * Datetime Field Plugin - Brutalist Design
@@ -7,6 +7,8 @@ import React from "react";
 export const DatetimeFieldPlugin = defineFieldPlugin<string>({
   name: "datetime",
   Component: ({ field, value, onChange, error, disabled }) => {
+    const [isFocused, setIsFocused] = useState(false);
+
     // Format the date for the input
     const formatForInput = (dateString: string | undefined): string => {
       if (!dateString) return "";
@@ -34,9 +36,12 @@ export const DatetimeFieldPlugin = defineFieldPlugin<string>({
             const val = e.target.value;
             onChange(val ? new Date(val).toISOString() : "");
           }}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
           disabled={disabled}
           style={{
             ...styles.input,
+            ...(isFocused ? styles.inputFocus : {}),
             ...(disabled ? styles.inputDisabled : {}),
             ...(error ? styles.inputError : {}),
           }}
@@ -85,11 +90,15 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "14px",
     fontFamily: "ui-monospace, 'SF Mono', Monaco, monospace",
     border: "2px solid #d4d4d4",
-    borderRadius: 0,
+    borderRadius: "4px",
     backgroundColor: "#ffffff",
     color: "#0a0a0a",
     outline: "none",
-    transition: "border-color 0.1s ease",
+    transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+  },
+  inputFocus: {
+    borderColor: "#3b82f6",
+    boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
   },
   inputDisabled: {
     opacity: 0.5,

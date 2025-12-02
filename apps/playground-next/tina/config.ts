@@ -4,9 +4,9 @@ export default defineConfig({
   version: 1,
   local: {
     media: {
-      publicFolder: 'public',
-      "mediaRoot": ''
-    }
+      publicFolder: "public",
+      mediaRoot: "",
+    },
   },
   collections: [
     {
@@ -14,6 +14,30 @@ export default defineConfig({
       label: "Blog Posts",
       path: "content/posts",
       format: "mdx",
+      ui: {
+        // Bidirectional router for visual editing
+        // Handles both URL → Document and Document → URL
+        router: ({ pathname, document, folder }) => {
+          // URL → Document (when navigating in iframe)
+          if (pathname) {
+            const match = pathname.match(/^\/posts\/(.+)$/);
+            if (match) {
+              return { document: `${match[1]}.mdx` };
+            }
+            return null;
+          }
+
+          // Document → URL (when selecting in admin)
+          if (document) {
+            const slug = document.replace(/\.mdx?$/, "");
+            return {
+              path: folder ? `/posts/${folder}/${slug}` : `/posts/${slug}`,
+            };
+          }
+
+          return null;
+        },
+      },
       fields: [
         t.string({
           name: "title",

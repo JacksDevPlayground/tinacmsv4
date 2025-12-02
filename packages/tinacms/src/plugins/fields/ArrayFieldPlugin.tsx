@@ -1,5 +1,12 @@
 import { defineFieldPlugin } from "@tinacms/core";
-import React, { useCallback, useState, useRef, useEffect } from "react";
+import React, {
+  useCallback,
+  useState,
+  useRef,
+  useEffect,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import { Plus, X, GripVertical } from "lucide-react";
 import {
   draggable,
@@ -31,6 +38,7 @@ function ArrayItem({
   const itemRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
   const [dragState, setDragState] = useState<DragState>("idle");
+  const [isFocused, setIsFocused] = useState(false);
 
   useEffect(() => {
     const element = itemRef.current;
@@ -88,10 +96,13 @@ function ArrayItem({
         onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
           onChange(index, e.target.value)
         }
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         disabled={disabled}
         placeholder={`Enter ${itemLabel.toLowerCase()}`}
         style={{
           ...styles.itemInput,
+          ...(isFocused ? styles.itemInputFocus : {}),
           ...(disabled ? styles.inputDisabled : {}),
         }}
       />
@@ -326,6 +337,11 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: "#ffffff",
     color: "#0a0a0a",
     outline: "none",
+    transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+  },
+  itemInputFocus: {
+    borderColor: "#3b82f6",
+    boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
   },
   inputDisabled: {
     opacity: 0.5,

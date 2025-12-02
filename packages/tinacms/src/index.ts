@@ -24,5 +24,28 @@ export * from "./plugins/fields";
 export * from "./plugins/media";
 export * from "./init";
 
-// Export React adapter (framework-specific)
-export * from "./adapters/react";
+// Framework adapters should be imported from their specific paths:
+// - React/Next.js: import { useTina } from 'tinacms/adapters/react'
+// - Vue (future): import { useTina } from 'tinacms/adapters/vue'
+// - Svelte (future): import { useTina } from 'tinacms/adapters/svelte'
+//
+// This keeps the main entry point framework-agnostic and allows
+// tree-shaking of unused adapters.
+
+// Re-export adapter types from core (these are framework-agnostic)
+export type {
+  UseTinaProps,
+  UseTinaResult,
+  VisualEditingOptions,
+  VisualEditingResult,
+  FrameworkAdapter,
+  FrameworkAdapterDefinition,
+  RouterInstance,
+  LinkProps,
+  RouterAdapter,
+  DataFetchingAdapter,
+  TinaMarkdownProps,
+} from "@tinacms/core";
+
+// Re-export defineFrameworkAdapter for custom adapters
+export { defineFrameworkAdapter, isFrameworkAdapter } from "@tinacms/core";

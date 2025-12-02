@@ -6,6 +6,13 @@
 // Config definitions
 export { defineConfig, defineCollection } from "./config/define";
 
+// Framework adapter
+export {
+  defineFrameworkAdapter,
+  isFrameworkAdapter,
+  getAdapterVersion,
+} from "./config/define";
+
 // Field builder
 export { t } from "./fields/builder";
 
@@ -63,6 +70,13 @@ export type {
   LocalConfig,
   CloudConfig,
   TinaConfig,
+  // Router types for visual editing
+  RouterContext,
+  RouterResult,
+  CollectionRouter,
+  // URL builder types for visual editing
+  UrlBuilderContext,
+  CollectionUrlBuilder,
 } from "./types/config";
 
 // Types - Plugins
@@ -76,6 +90,53 @@ export type {
   User,
   PluginRegistry,
 } from "./types/plugins";
+
+// Types - Framework Adapters
+export type {
+  UseTinaProps,
+  UseTinaResult,
+  VisualEditingOptions,
+  VisualEditingResult,
+  RouterInstance,
+  LinkProps,
+  RouterAdapter,
+  DataFetchingAdapter,
+  TinaMarkdownProps,
+  FrameworkAdapterDefinition,
+  FrameworkAdapter,
+  // Iframe communication protocol
+  TinaMessageType,
+  TinaMessageBase,
+  TinaSynMessage,
+  TinaSynAckMessage,
+  TinaAckMessage,
+  TinaRouteChangeMessage,
+  TinaDocumentRequestMessage,
+  TinaDocumentInfoMessage,
+  TinaFormChangeMessage,
+  TinaFormSaveMessage,
+  TinaFormResetMessage,
+  TinaFieldSelectMessage,
+  TinaFieldFocusMessage,
+  TinaFieldBlurMessage,
+  // Status and branch messages (v1.1.0)
+  TinaStatusCode,
+  TinaStatusMessage,
+  TinaBranchSwitchMessage,
+  TinaBranchSwitchedMessage,
+  TinaErrorMessage,
+  TinaMessage,
+  TinaConnectionState,
+  TinaConnectionInfo,
+} from "./types/adapter";
+
+// Iframe protocol helpers
+export {
+  TINA_PROTOCOL_VERSION,
+  generateMessageId,
+  createMessageBase,
+  isTinaMessage,
+} from "./types/adapter";
 
 // Zod Schemas (for advanced use cases)
 export {

@@ -1,6 +1,18 @@
 import { describe, it, expect } from "bun:test";
-import { defineConfig, defineCollection } from "./define";
+import {
+  defineConfig,
+  defineCollection,
+  defineFrameworkAdapter,
+  isFrameworkAdapter,
+  getAdapterVersion,
+} from "./define";
 import { t } from "../fields/builder";
+import type {
+  UseTinaProps,
+  UseTinaResult,
+  VisualEditingOptions,
+  VisualEditingResult,
+} from "../types/adapter";
 
 describe("defineConfig", () => {
   it("should accept a valid configuration", () => {
@@ -368,5 +380,261 @@ describe("Integration: defineConfig with defineCollection", () => {
     expect(config.collections[1].fields).toHaveLength(3);
     expect(config.local?.media?.tina?.publicFolder).toBe("public");
     expect(config.build?.outputDir).toBe(".tina/__generated__");
+  });
+});
+
+// =============================================================================
+// defineFrameworkAdapter Tests
+// =============================================================================
+
+describe("defineFrameworkAdapter", () => {
+  // Helper to create a minimal useTina mock
+  const createMockUseTina = <T extends object>(): ((
+    props: UseTinaProps<T>,
+  ) => UseTinaResult<T>) => {
+    return ({ data }) => ({
+      data,
+      isLoading: false,
+      isEditing: false,
+    });
+  };
+
+  // Helper to create a minimal useVisualEditing mock
+  const createMockUseVisualEditing = (): ((
+    options?: VisualEditingOptions,
+  ) => VisualEditingResult) => {
+    return () => ({
+      isEditing: false,
+      selectedField: null,
+      onClick: () => {},
+    });
+  };
+
+  it("should create a valid adapter with minimal config", () => {
+    const adapter = defineFrameworkAdapter({
+      name: "test",
+      useTina: createMockUseTina(),
+    });
+
+    expect(adapter.name).toBe("test");
+    expect(adapter.__type).toBe("framework-adapter");
+    expect(adapter.__version).toBeDefined();
+    expect(typeof adapter.useTina).toBe("function");
+  });
+
+  it("should create a valid adapter with all options", () => {
+    const mockRouter = {
+      useRouter: () => ({
+        pathname: "/",
+        query: {},
+        push: async () => {},
+        replace: async () => {},
+        back: () => {},
+      }),
+      Link: () => null,
+      navigate: async () => {},
+    };
+
+    const adapter = defineFrameworkAdapter({
+      name: "full-adapter",
+      useTina: createMockUseTina(),
+      useVisualEditing: createMockUseVisualEditing(),
+      router: mockRouter,
+      dataFetching: {
+        getStaticProps: async () => ({}) as any,
+        getServerSideProps: async () => ({}) as any,
+      },
+    });
+
+    expect(adapter.name).toBe("full-adapter");
+    expect(adapter.useVisualEditing).toBeDefined();
+    expect(adapter.router).toBeDefined();
+    expect(adapter.dataFetching).toBeDefined();
+  });
+
+  it("should freeze the adapter object", () => {
+    const adapter = defineFrameworkAdapter({
+      name: "frozen",
+      useTina: createMockUseTina(),
+    });
+
+    expect(Object.isFrozen(adapter)).toBe(true);
+  });
+
+  it("should throw error for empty adapter name", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "",
+        useTina: createMockUseTina(),
+      });
+    }).toThrow("Invalid framework adapter name");
+  });
+
+  it("should throw error for invalid adapter name format", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "Invalid Name", // Contains spaces and uppercase
+        useTina: createMockUseTina(),
+      });
+    }).toThrow("Invalid framework adapter name");
+  });
+
+  it("should throw error for adapter name starting with number", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "123adapter",
+        useTina: createMockUseTina(),
+      });
+    }).toThrow("Invalid framework adapter name");
+  });
+
+  it("should accept adapter name with hyphens", () => {
+    const adapter = defineFrameworkAdapter({
+      name: "my-custom-adapter",
+      useTina: createMockUseTina(),
+    });
+
+    expect(adapter.name).toBe("my-custom-adapter");
+  });
+
+  it("should throw error when useTina is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-adapter",
+        useTina: "not a function" as any,
+      });
+    }).toThrow("must provide a useTina hook function");
+  });
+
+  it("should throw error when useVisualEditing is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-visual",
+        useTina: createMockUseTina(),
+        useVisualEditing: "not a function" as any,
+      });
+    }).toThrow("useVisualEditing must be a function");
+  });
+
+  it("should throw error when router.useRouter is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-router",
+        useTina: createMockUseTina(),
+        router: {
+          useRouter: "not a function" as any,
+          Link: () => null,
+          navigate: () => {},
+        },
+      });
+    }).toThrow("router.useRouter must be a function");
+  });
+
+  it("should throw error when router.navigate is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-navigate",
+        useTina: createMockUseTina(),
+        router: {
+          useRouter: () => ({
+            pathname: "/",
+            query: {},
+            push: async () => {},
+            replace: async () => {},
+            back: () => {},
+          }),
+          Link: () => null,
+          navigate: "not a function" as any,
+        },
+      });
+    }).toThrow("router.navigate must be a function");
+  });
+
+  it("should throw error when router.Link is missing", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-link",
+        useTina: createMockUseTina(),
+        router: {
+          useRouter: () => ({
+            pathname: "/",
+            query: {},
+            push: async () => {},
+            replace: async () => {},
+            back: () => {},
+          }),
+          Link: undefined as any,
+          navigate: () => {},
+        },
+      });
+    }).toThrow("router.Link must be provided");
+  });
+
+  it("should throw error when dataFetching.getStaticProps is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-static",
+        useTina: createMockUseTina(),
+        dataFetching: {
+          getStaticProps: "not a function" as any,
+        },
+      });
+    }).toThrow("dataFetching.getStaticProps must be a function");
+  });
+
+  it("should throw error when dataFetching.getServerSideProps is not a function", () => {
+    expect(() => {
+      defineFrameworkAdapter({
+        name: "bad-ssr",
+        useTina: createMockUseTina(),
+        dataFetching: {
+          getServerSideProps: "not a function" as any,
+        },
+      });
+    }).toThrow("dataFetching.getServerSideProps must be a function");
+  });
+});
+
+describe("isFrameworkAdapter", () => {
+  it("should return true for valid adapter", () => {
+    const adapter = defineFrameworkAdapter({
+      name: "test",
+      useTina: ({ data }) => ({ data, isLoading: false, isEditing: false }),
+    });
+
+    expect(isFrameworkAdapter(adapter)).toBe(true);
+  });
+
+  it("should return false for plain object", () => {
+    expect(isFrameworkAdapter({ name: "test" })).toBe(false);
+  });
+
+  it("should return false for null", () => {
+    expect(isFrameworkAdapter(null)).toBe(false);
+  });
+
+  it("should return false for undefined", () => {
+    expect(isFrameworkAdapter(undefined)).toBe(false);
+  });
+
+  it("should return false for string", () => {
+    expect(isFrameworkAdapter("adapter")).toBe(false);
+  });
+
+  it("should return false for object with wrong __type", () => {
+    expect(isFrameworkAdapter({ __type: "something-else" })).toBe(false);
+  });
+});
+
+describe("getAdapterVersion", () => {
+  it("should return the adapter version", () => {
+    const adapter = defineFrameworkAdapter({
+      name: "test",
+      useTina: ({ data }) => ({ data, isLoading: false, isEditing: false }),
+    });
+
+    const version = getAdapterVersion(adapter);
+    expect(typeof version).toBe("string");
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/); // semver format
   });
 });

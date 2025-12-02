@@ -3,16 +3,24 @@
   "version": "4.0.0-alpha.1",
   "description": "TinaCMS React integration - Main package for React developers",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "default": "./dist/index.js"
+    },
+    "./adapters/react": {
+      "types": "./dist/adapters/react/index.d.ts",
+      "import": "./dist/adapters/react/index.js",
+      "default": "./dist/adapters/react/index.js"
     }
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react && bun run build:types",
+    "build": "bun build ./src/index.ts ./src/adapters/react/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react --splitting && bun run build:types",
     "build:types": "tsc --emitDeclarationOnly --declaration --declarationMap",
-    "dev": "bun build ./src/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react --watch",
+    "dev": "bun build ./src/index.ts ./src/adapters/react/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react --splitting --watch",
     "test": "bun test"
   },
   "dependencies": {

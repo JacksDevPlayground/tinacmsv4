@@ -1,5 +1,93 @@
 import { z } from "zod";
 import { FieldSchema } from "./fields";
+import type { FrameworkAdapter } from "./adapter";
+
+// =============================================================================
+// Router Types for Visual Editing
+// =============================================================================
+
+/**
+ * Context passed to the router function.
+ *
+ * The router serves two purposes:
+ * 1. **URL → Document**: When `pathname` is provided, identify which document the URL represents
+ * 2. **Document → URL**: When `document` is provided, build the preview URL for that document
+ */
+export interface RouterContext {
+  /** The collection this router belongs to */
+  collection: string;
+
+  // --- URL → Document (when navigating in iframe) ---
+  /** The current URL pathname (e.g., "/posts/hello-world") */
+  pathname?: string;
+  /** Parsed URL search params */
+  searchParams?: Record<string, string>;
+
+  // --- Document → URL (when selecting in admin) ---
+  /** The document filename (e.g., "hello-world.mdx") */
+  document?: string;
+  /** Subfolder path within the collection */
+  folder?: string;
+}
+
+/**
+ * Result from the router function.
+ *
+ * - When mapping URL → Document: return `{ document, folder? }`
+ * - When mapping Document → URL: return `{ path }` or just the path string
+ */
+export interface RouterResult {
+  /** The document filename/slug (without path, may include extension) */
+  document?: string;
+  /** Subfolder path within the collection */
+  folder?: string;
+  /** The URL path for previewing this document */
+  path?: string;
+}
+
+/**
+ * Router function type for bidirectional URL ↔ Document mapping.
+ *
+ * This single function handles both directions:
+ * 1. **URL → Document**: Given a `pathname`, return `{ document, folder? }`
+ * 2. **Document → URL**: Given a `document`, return `{ path }` or a path string
+ *
+ * @example
+ * ```ts
+ * router: ({ pathname, document, folder }) => {
+ *   // URL → Document
+ *   if (pathname) {
+ *     const match = pathname.match(/^\/posts\/(.+)$/);
+ *     if (match) return { document: `${match[1]}.mdx` };
+ *     return null;
+ *   }
+ *
+ *   // Document → URL
+ *   if (document) {
+ *     const slug = document.replace(/\.mdx?$/, '');
+ *     return { path: folder ? `/posts/${folder}/${slug}` : `/posts/${slug}` };
+ *   }
+ *
+ *   return null;
+ * }
+ * ```
+ */
+export type CollectionRouter = (
+  context: RouterContext,
+) => RouterResult | string | null;
+
+// Keep the old types for backwards compatibility but mark as deprecated
+/** @deprecated Use RouterContext with document/folder instead */
+export interface UrlBuilderContext {
+  document: string;
+  collection: string;
+  folder?: string;
+}
+
+/** @deprecated Use CollectionRouter instead - it now handles both directions */
+export type CollectionUrlBuilder = (
+  context: UrlBuilderContext,
+) => string | null;
 
 // =============================================================================
 // Collection Types
@@ -38,9 +126,63 @@ export const CollectionUISchema = z.object({
         .optional(),
     })
     .optional(),
+  /**
+   * Router function for visual editing - bidirectional URL ↔ Document mapping.
+   * Validated at runtime since it's a function.
+   */
+  router: z.custom<CollectionRouter>().optional(),
+  /**
+   * @deprecated Use router instead - it now handles both directions
+   */
+  urlBuilder: z.custom<CollectionUrlBuilder>().optional(),
 });
 
-export type CollectionUI = z.infer<typeof CollectionUISchema>;
+/** Zod-inferred base type */
+type CollectionUIBase = z.infer<typeof CollectionUISchema>;
+
+/**
+ * Collection UI configuration with properly typed router function
+ */
+export interface CollectionUI extends Omit<
+  CollectionUIBase,
+  "router" | "urlBuilder"
+> {
+  /**
+   * Router function for visual editing - bidirectional URL ↔ Document mapping.
+   *
+   * When defined, TinaCMS will:
+   * 1. Show the site in an iframe preview
+   * 2. Use the router to determine which document to edit based on the current URL
+   * 3. Use the router to navigate the iframe when a document is selected
+   * 4. Sync form changes to the preview in real-time
+   *
+   * @example Bidirectional blog post routing
+   * ```ts
+   * router: ({ pathname, document, folder }) => {
+   *   // URL → Document (when navigating in iframe)
+   *   if (pathname) {
+   *     const match = pathname.match(/^\/posts\/(.+)$/);
+   *     if (match) return { document: `${match[1]}.mdx` };
+   *     return null;
+   *   }
+   *
+   *   // Document → URL (when selecting in admin)
+   *   if (document) {
+   *     const slug = document.replace(/\.mdx?$/, '');
+   *     return { path: folder ? `/posts/${folder}/${slug}` : `/posts/${slug}` };
+   *   }
+   *
+   *   return null;
+   * }
+   * ```
+   */
+  router?: CollectionRouter;
+
+  /**
+   * @deprecated Use router instead - it now handles both directions
+   */
+  urlBuilder?: CollectionUrlBuilder;
+}
 
 export const CollectionSchema = z.object({
   /** Unique identifier for the collection */
@@ -169,6 +311,34 @@ export const TinaConfigSchema = z.object({
       indexFields: z.array(z.string()).optional(),
     })
     .optional(),
+  /**
+   * Framework adapter for visual editing
+   * Validated at runtime, not by Zod (since it contains functions)
+   */
+  framework: z.custom<FrameworkAdapter>().optional(),
 });
 
-export type TinaConfig = z.infer<typeof TinaConfigSchema>;
+/** Base config type from Zod schema */
+type TinaConfigBase = z.infer<typeof TinaConfigSchema>;
+
+/**
+ * Full TinaCMS configuration type
+ * Includes the framework adapter which is validated at runtime
+ */
+export interface TinaConfig extends Omit<TinaConfigBase, "framework"> {
+  /**
+   * Framework adapter for visual editing (React, Vue, Svelte, etc.)
+   * Default: React adapter (no config needed)
+   *
+   * @example
+   * ```ts
+   * import { vueAdapter } from '@tinacms/vue';
+   *
+   * export default defineConfig({
+   *   framework: vueAdapter,
+   *   collections: [...],
+   * });
+   * ```
+   */
+  framework?: FrameworkAdapter;
+}

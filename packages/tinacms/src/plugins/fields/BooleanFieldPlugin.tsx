@@ -1,5 +1,5 @@
 import { defineFieldPlugin } from "@tinacms/core";
-import React from "react";
+import React, { useState } from "react";
 
 /**
  * Boolean Field Plugin - Brutalist Design
@@ -9,6 +9,7 @@ export const BooleanFieldPlugin = defineFieldPlugin<boolean>({
   name: "boolean",
   Component: ({ field, value, onChange, error, disabled }) => {
     const isChecked = Boolean(value);
+    const [isFocused, setIsFocused] = useState(false);
 
     return (
       <div style={styles.fieldWrapper}>
@@ -18,10 +19,13 @@ export const BooleanFieldPlugin = defineFieldPlugin<boolean>({
             role="switch"
             aria-checked={isChecked}
             onClick={() => !disabled && onChange(!isChecked)}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             disabled={disabled}
             style={{
               ...styles.toggle,
               ...(isChecked ? styles.toggleOn : styles.toggleOff),
+              ...(isFocused ? styles.toggleFocus : {}),
               ...(disabled ? styles.toggleDisabled : {}),
             }}
           >
@@ -67,7 +71,9 @@ const styles: Record<string, React.CSSProperties> = {
     border: "2px solid #0a0a0a",
     borderRadius: 0,
     cursor: "pointer",
-    transition: "background-color 0.1s ease",
+    outline: "none",
+    transition:
+      "background-color 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease",
     flexShrink: 0,
   },
   toggleOff: {
@@ -79,6 +85,10 @@ const styles: Record<string, React.CSSProperties> = {
   toggleDisabled: {
     opacity: 0.5,
     cursor: "not-allowed",
+  },
+  toggleFocus: {
+    borderColor: "#3b82f6",
+    boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
   },
   toggleHandle: {
     position: "absolute",

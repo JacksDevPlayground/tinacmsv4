@@ -3,6 +3,13 @@ import { useTinaStore } from "../store";
 // Note: useTinaVisual has been replaced by useTina from the React adapter
 // The new useTina hook is exported from ../adapters/react
 
+// Iframe connection hook for admin panel visual editing
+export { useIframeConnection } from "./useIframeConnection";
+export type {
+  IframeConnectionOptions,
+  IframeConnectionResult,
+} from "./useIframeConnection";
+
 // Main hook to access the entire Tina store (for internal/advanced use)
 export const useTinaStore_ = () => useTinaStore();
 
