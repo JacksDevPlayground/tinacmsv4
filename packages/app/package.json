@@ -1,0 +1,46 @@
+{
+  "name": "@tinacms/app",
+  "version": "4.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./admin": "./dist/app"
+  },
+  "scripts": {
+    "dev:admin": "vite",
+    "build": "vite build && tsc --emitDeclarationOnly --declaration",
+    "build:app": "BUILD_APP=true vite build",
+    "build:all": "bun run build && bun run build:app",
+    "preview": "vite preview",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.62.7",
+    "@tanstack/react-router": "^1.91.6",
+    "@tinacms/core": "workspace:*",
+    "@tinacms/ui": "workspace:*",
+    "clsx": "^2.1.1",
+    "graphql": "^16.9.0",
+    "graphql-request": "^7.1.2",
+    "lucide-react": "^0.460.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.3.1",
+    "tinacms": "workspace:*",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@tailwindcss/vite": "^4.1.11",
+    "tailwindcss": "^4.1.11",
+    "babel-plugin-react-compiler": "^19.0.0-beta-df7b47d-20241124"
+  }
+}

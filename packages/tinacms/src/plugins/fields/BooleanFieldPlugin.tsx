@@ -1,0 +1,117 @@
+import { defineFieldPlugin } from "@tinacms/core";
+import React from "react";
+
+/**
+ * Boolean Field Plugin - Brutalist Design
+ * Uses a clean toggle switch instead of a checkbox
+ */
+export const BooleanFieldPlugin = defineFieldPlugin<boolean>({
+  name: "boolean",
+  Component: ({ field, value, onChange, error, disabled }) => {
+    const isChecked = Boolean(value);
+
+    return (
+      <div style={styles.fieldWrapper}>
+        <div style={styles.toggleRow}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isChecked}
+            onClick={() => !disabled && onChange(!isChecked)}
+            disabled={disabled}
+            style={{
+              ...styles.toggle,
+              ...(isChecked ? styles.toggleOn : styles.toggleOff),
+              ...(disabled ? styles.toggleDisabled : {}),
+            }}
+          >
+            <span
+              style={{
+                ...styles.toggleHandle,
+                transform: isChecked ? "translateX(16px)" : "translateX(0)",
+              }}
+            />
+          </button>
+          <label style={styles.label}>
+            {field.label || field.name}
+            {field.required && <span style={styles.required}>*</span>}
+          </label>
+        </div>
+        {field.description && (
+          <p style={styles.description}>{field.description}</p>
+        )}
+        {error && <p style={styles.error}>{error}</p>}
+      </div>
+    );
+  },
+  validate: () => null,
+  defaultValue: false,
+});
+
+const styles: Record<string, React.CSSProperties> = {
+  fieldWrapper: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+  },
+  toggleRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+  },
+  toggle: {
+    position: "relative",
+    width: "40px",
+    height: "24px",
+    padding: 0,
+    border: "2px solid #0a0a0a",
+    borderRadius: 0,
+    cursor: "pointer",
+    transition: "background-color 0.1s ease",
+    flexShrink: 0,
+  },
+  toggleOff: {
+    backgroundColor: "#ffffff",
+  },
+  toggleOn: {
+    backgroundColor: "#0a0a0a",
+  },
+  toggleDisabled: {
+    opacity: 0.5,
+    cursor: "not-allowed",
+  },
+  toggleHandle: {
+    position: "absolute",
+    top: "2px",
+    left: "2px",
+    width: "16px",
+    height: "16px",
+    backgroundColor: "#0a0a0a",
+    transition: "transform 0.1s ease, background-color 0.1s ease",
+  },
+  label: {
+    fontSize: "10px",
+    fontWeight: 600,
+    textTransform: "uppercase",
+    letterSpacing: "0.1em",
+    color: "#525252",
+    fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
+  },
+  required: {
+    color: "#dc2626",
+    marginLeft: "4px",
+  },
+  description: {
+    fontSize: "12px",
+    color: "#737373",
+    margin: 0,
+    marginLeft: "52px",
+    lineHeight: 1.4,
+  },
+  error: {
+    fontSize: "11px",
+    color: "#dc2626",
+    margin: 0,
+    fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
+  },
+};

@@ -1,0 +1,822 @@
+/* =============================================================================
+   TinaCMS Admin Styles - Scoped to .tina-tailwind
+   
+   All styles are scoped under .tina-tailwind to prevent clashing with
+   user's Tailwind installation. The admin HTML wraps content in this class.
+   ============================================================================= */
+
+/* Import Tailwind scoped to .tina-tailwind */
+@import "tailwindcss" prefix(tina);
+
+/* =============================================================================
+   TinaCMS Admin - Refined Technical Brutalist
+   
+   Design Principles:
+   - Wireframe-Plus: High-fidelity wireframe that feels finished
+   - Structural Strokes: Borders define areas, not background shades
+   - Surgical Cleanliness: Maximum white/negative space
+   - Monospace Accents: Coding fonts for data values
+   - Neutral Canvas: Grayscale only; color reserved for actions/alerts
+   ============================================================================= */
+
+@theme {
+  /* Strict grayscale palette */
+  --color-tina-background: #ffffff;
+  --color-tina-foreground: #0a0a0a;
+  --color-tina-muted: #737373;
+  --color-tina-muted-foreground: #525252;
+
+  /* Structural borders - high contrast */
+  --color-tina-border: #0a0a0a;
+  --color-tina-border-muted: #d4d4d4;
+
+  /* Action colors - reserved for interactive elements */
+  --color-tina-primary: #0a0a0a;
+  --color-tina-primary-foreground: #ffffff;
+
+  /* Status colors */
+  --color-tina-success: #16a34a;
+  --color-tina-warning: #ca8a04;
+  --color-tina-destructive: #dc2626;
+
+  /* Sharp corners - brutalist aesthetic */
+  --radius-tina-sm: 0px;
+  --radius-tina-md: 2px;
+  --radius-tina-lg: 4px;
+}
+
+/* =============================================================================
+   Typography - Utilitarian
+   ============================================================================= */
+
+/* Use system monospace fonts for better performance */
+
+/* =============================================================================
+   Scoped Base Styles - All under .tina-tailwind
+   ============================================================================= */
+
+.tina-tailwind {
+  /* Reset and base styles for admin */
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-tina-background);
+  color: var(--color-tina-foreground);
+  box-sizing: border-box;
+}
+
+.tina-tailwind *,
+.tina-tailwind *::before,
+.tina-tailwind *::after {
+  box-sizing: border-box;
+  border-color: var(--color-tina-border-muted);
+}
+
+/* Monospace for data/code values */
+.tina-tailwind .font-mono {
+  font-family:
+    ui-monospace, "SF Mono", Monaco, "Cascadia Mono", "Segoe UI Mono",
+    "Roboto Mono", "Oxygen Mono", "Ubuntu Monospace", "Source Code Pro",
+    "Fira Mono", "Droid Sans Mono", "Courier New", monospace;
+}
+
+/* =============================================================================
+   Utility Classes - Brutalist (scoped)
+   ============================================================================= */
+
+/* High-contrast borders */
+.tina-tailwind .border-strong {
+  border-color: var(--color-tina-border);
+}
+
+/* Structural dividers */
+.tina-tailwind .divider {
+  border-top: 1px solid var(--color-tina-border);
+}
+
+.tina-tailwind .divider-strong {
+  border-top: 2px solid var(--color-tina-border);
+}
+
+/* Status indicators */
+.tina-tailwind .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-tina-muted);
+}
+
+.tina-tailwind .status-dot--active {
+  background: var(--color-tina-success);
+}
+
+.tina-tailwind .status-dot--warning {
+  background: var(--color-tina-warning);
+}
+
+.tina-tailwind .status-dot--error {
+  background: var(--color-tina-destructive);
+}
+
+/* =============================================================================
+   Component Overrides (scoped)
+   ============================================================================= */
+
+/* Buttons - utilitarian rectangles */
+.tina-tailwind button,
+.tina-tailwind .btn {
+  border-radius: 0;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  font-size: 11px;
+}
+
+/* Inputs - clean rectangles with strong focus */
+.tina-tailwind input,
+.tina-tailwind textarea,
+.tina-tailwind select {
+  border-radius: 0;
+  border: 1px solid var(--color-tina-border-muted);
+  background: var(--color-tina-background);
+  transition: border-color 0.1s ease;
+}
+
+.tina-tailwind input:focus,
+.tina-tailwind textarea:focus,
+.tina-tailwind select:focus {
+  outline: none;
+  border-color: var(--color-tina-border);
+  box-shadow: 0 0 0 1px var(--color-tina-border);
+}
+
+/* Labels - uppercase utilitarian */
+.tina-tailwind label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-tina-muted-foreground);
+}
+
+/* =============================================================================
+   Scrollbar - Minimal (scoped)
+   ============================================================================= */
+
+.tina-tailwind ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.tina-tailwind ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tina-tailwind ::-webkit-scrollbar-thumb {
+  background: var(--color-tina-border-muted);
+  border: 2px solid var(--color-tina-background);
+}
+
+.tina-tailwind ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-tina-muted);
+}
+
+/* =============================================================================
+   Selection (scoped)
+   ============================================================================= */
+
+.tina-tailwind ::selection {
+  background: var(--color-tina-foreground);
+  color: var(--color-tina-background);
+}
+
+/* =============================================================================
+   Admin Layout Components
+   ============================================================================= */
+
+.tina-tailwind .admin-layout {
+  display: flex;
+  height: 100vh;
+  background-color: var(--color-tina-background);
+}
+
+.tina-tailwind .admin-sidebar {
+  width: 64px;
+  border-right: 2px solid var(--color-tina-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 0;
+  gap: 8px;
+}
+
+.tina-tailwind .admin-nav-button {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--color-tina-muted);
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.tina-tailwind .admin-nav-button:hover {
+  color: var(--color-tina-foreground);
+  border-color: var(--color-tina-border-muted);
+}
+
+.tina-tailwind .admin-nav-button.active {
+  color: var(--color-tina-foreground);
+  border-color: var(--color-tina-border);
+  background: var(--color-tina-background);
+}
+
+.tina-tailwind .admin-main {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* =============================================================================
+   Admin Panel Components
+   ============================================================================= */
+
+.tina-tailwind .admin-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tina-tailwind .admin-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 2px solid var(--color-tina-border);
+}
+
+.tina-tailwind .admin-panel-title {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.tina-tailwind .admin-panel-toolbar {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--color-tina-border-muted);
+}
+
+.tina-tailwind .admin-panel-content {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+}
+
+.tina-tailwind .admin-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-top: 2px solid var(--color-tina-border);
+}
+
+.tina-tailwind .admin-panel-footer-text {
+  font-size: 12px;
+  color: var(--color-tina-muted);
+  margin: 0;
+}
+
+.tina-tailwind .admin-panel-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* =============================================================================
+   Admin Content Area
+   ============================================================================= */
+
+.tina-tailwind .admin-content {
+  padding: 32px;
+}
+
+.tina-tailwind .admin-heading {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 24px 0;
+  letter-spacing: -0.02em;
+}
+
+/* =============================================================================
+   Button Components
+   ============================================================================= */
+
+.tina-tailwind .admin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 2px solid var(--color-tina-border);
+  background: var(--color-tina-background);
+  color: var(--color-tina-foreground);
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.tina-tailwind .admin-button:hover {
+  background: var(--color-tina-foreground);
+  color: var(--color-tina-background);
+}
+
+.tina-tailwind .admin-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tina-tailwind .admin-button-primary {
+  background: var(--color-tina-foreground);
+  color: var(--color-tina-background);
+}
+
+.tina-tailwind .admin-button-primary:hover {
+  background: var(--color-tina-muted-foreground);
+}
+
+.tina-tailwind .admin-button-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.tina-tailwind .admin-button-ghost:hover {
+  border-color: var(--color-tina-border-muted);
+  background: transparent;
+  color: var(--color-tina-foreground);
+}
+
+.tina-tailwind .admin-button-danger {
+  border-color: var(--color-tina-destructive);
+  background: var(--color-tina-destructive);
+  color: white;
+}
+
+.tina-tailwind .admin-button-danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* =============================================================================
+   Form Components
+   ============================================================================= */
+
+.tina-tailwind .admin-form {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.tina-tailwind .admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tina-tailwind .admin-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-tina-muted-foreground);
+}
+
+.tina-tailwind .admin-input {
+  padding: 12px 16px;
+  font-size: 14px;
+  border: 2px solid var(--color-tina-border-muted);
+  background: var(--color-tina-background);
+  transition: border-color 0.1s ease;
+}
+
+.tina-tailwind .admin-input:focus {
+  outline: none;
+  border-color: var(--color-tina-border);
+}
+
+/* =============================================================================
+   Search Component
+   ============================================================================= */
+
+.tina-tailwind .admin-search {
+  position: relative;
+}
+
+.tina-tailwind .admin-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--color-tina-muted);
+}
+
+.tina-tailwind .admin-search-input {
+  width: 100%;
+  padding: 10px 12px 10px 40px;
+  font-size: 14px;
+  border: 2px solid var(--color-tina-border-muted);
+  background: var(--color-tina-background);
+  transition: border-color 0.1s ease;
+}
+
+.tina-tailwind .admin-search-input:focus {
+  outline: none;
+  border-color: var(--color-tina-border);
+}
+
+/* =============================================================================
+   Collection Components
+   ============================================================================= */
+
+.tina-tailwind .collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tina-tailwind .collection-card {
+  padding: 24px;
+  border: 2px solid var(--color-tina-border-muted);
+  background: var(--color-tina-background);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.tina-tailwind .collection-card:hover {
+  border-color: var(--color-tina-border);
+}
+
+.tina-tailwind .collection-card-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+}
+
+.tina-tailwind .collection-card-subtitle {
+  font-size: 12px;
+  color: var(--color-tina-muted);
+  margin: 0;
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* =============================================================================
+   Document Components
+   ============================================================================= */
+
+.tina-tailwind .document-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* =============================================================================
+   Media Components
+   ============================================================================= */
+
+.tina-tailwind .media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.tina-tailwind .media-card {
+  position: relative;
+  aspect-ratio: 1;
+  border: 2px solid var(--color-tina-border-muted);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.1s ease;
+}
+
+.tina-tailwind .media-card:hover {
+  border-color: var(--color-tina-border);
+}
+
+.tina-tailwind .media-card:hover .media-card-overlay {
+  opacity: 1;
+}
+
+.tina-tailwind .media-card:hover .media-card-filename {
+  opacity: 1;
+}
+
+.tina-tailwind .media-card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tina-tailwind .media-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+}
+
+.tina-tailwind .media-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.tina-tailwind .media-card-filename {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  font-size: 11px;
+  font-family: "JetBrains Mono", monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+/* =============================================================================
+   Empty State
+   ============================================================================= */
+
+.tina-tailwind .admin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  padding: 48px;
+}
+
+.tina-tailwind .admin-empty-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+}
+
+.tina-tailwind .admin-empty-text {
+  font-size: 14px;
+  color: var(--color-tina-muted);
+  margin: 0;
+}
+
+.tina-tailwind .admin-empty-hint {
+  font-size: 12px;
+  color: var(--color-tina-muted);
+  margin: 8px 0 0 0;
+}
+
+/* =============================================================================
+   Loading State
+   ============================================================================= */
+
+.tina-tailwind .admin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 14px;
+  color: var(--color-tina-muted);
+}
+
+/* =============================================================================
+   Panel Header Extensions
+   ============================================================================= */
+
+.tina-tailwind .admin-panel-title-group {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tina-tailwind .admin-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* =============================================================================
+   Breadcrumbs
+   ============================================================================= */
+
+.tina-tailwind .admin-breadcrumbs {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-tina-muted);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.tina-tailwind .admin-breadcrumb {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  font-family: inherit;
+  color: var(--color-tina-muted);
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.tina-tailwind .admin-breadcrumb:hover {
+  color: var(--color-tina-foreground);
+  text-decoration: underline;
+}
+
+.tina-tailwind .admin-breadcrumb-separator {
+  margin: 0 4px;
+  color: var(--color-tina-muted);
+}
+
+/* =============================================================================
+   Document Card with Icon
+   ============================================================================= */
+
+.tina-tailwind .document-card {
+  width: 100%;
+  padding: 16px 20px;
+  border: 2px solid var(--color-tina-border-muted);
+  background: var(--color-tina-background);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.1s ease;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tina-tailwind .document-card:hover {
+  border-color: var(--color-tina-border);
+}
+
+.tina-tailwind .document-card-icon {
+  flex-shrink: 0;
+  color: var(--color-tina-muted);
+}
+
+.tina-tailwind .document-card-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tina-tailwind .document-card-title {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0 0 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tina-tailwind .document-card-meta {
+  font-size: 11px;
+  color: var(--color-tina-muted);
+  margin: 0;
+  font-family: "JetBrains Mono", monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =============================================================================
+   Modal Components
+   ============================================================================= */
+
+.tina-tailwind .admin-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.tina-tailwind .admin-modal {
+  background: var(--color-tina-background);
+  border: 2px solid var(--color-tina-border);
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.tina-tailwind .admin-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 2px solid var(--color-tina-border);
+}
+
+.tina-tailwind .admin-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.tina-tailwind .admin-modal-content {
+  padding: 20px;
+}
+
+.tina-tailwind .admin-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--color-tina-border-muted);
+}
+
+/* =============================================================================
+   Field Hint
+   ============================================================================= */
+
+.tina-tailwind .admin-field-hint {
+  font-size: 11px;
+  color: var(--color-tina-muted);
+  margin: 0;
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* =============================================================================
+   Icon Sizing Utilities (prefixed for Lucide icons)
+   ============================================================================= */
+
+/* Icon sizing - these map to the tinah-4, tinaw-4, etc. classes generated by Tailwind */
+.tina-tailwind .tinah-4 {
+  height: 1rem;
+}
+.tina-tailwind .tinaw-4 {
+  width: 1rem;
+}
+.tina-tailwind .tinah-5 {
+  height: 1.25rem;
+}
+.tina-tailwind .tinaw-5 {
+  width: 1.25rem;
+}
+.tina-tailwind .tinah-12 {
+  height: 3rem;
+}
+.tina-tailwind .tinaw-12 {
+  width: 3rem;
+}
+.tina-tailwind .tinah-16 {
+  height: 4rem;
+}
+.tina-tailwind .tinaw-16 {
+  width: 4rem;
+}
+.tina-tailwind .tinamr-2 {
+  margin-right: 0.5rem;
+}
+.tina-tailwind .tinamb-4 {
+  margin-bottom: 1rem;
+}
+.tina-tailwind .tinamt-auto {
+  margin-top: auto;
+}
+.tina-tailwind .tinahidden {
+  display: none;
+}
+.tina-tailwind .tinatext-gray-400 {
+  color: #9ca3af;
+}
+.tina-tailwind .tinatext-gray-500 {
+  color: #6b7280;
+}

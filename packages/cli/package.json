@@ -1,0 +1,44 @@
+{
+  "name": "@tinacms/cli",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "bin": {
+    "tinacms": "./bin/tina.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "scripts": {
+    "build": "tsc && chmod +x bin/tina.js",
+    "build:types": "tsc --emitDeclarationOnly --declaration --outDir dist",
+    "dev": "tsc --watch",
+    "lint": "eslint . --max-warnings 0",
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@graphql-tools/schema": "^10.0.30",
+    "@stricli/core": "^1.1.0",
+    "@tinacms/core": "workspace:*",
+    "graphql": "^16.11.0",
+    "graphql-yoga": "^5.12.0",
+    "gray-matter": "^4.0.3",
+    "picocolors": "^1.1.1"
+  },
+  "devDependencies": {
+    "@tinacms/typescript-config": "workspace:*",
+    "@types/node": "^22.15.3",
+    "bun-types": "^1.2.17",
+    "typescript": "5.9.2"
+  }
+}

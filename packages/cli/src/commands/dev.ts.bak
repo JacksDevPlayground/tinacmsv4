@@ -1,0 +1,994 @@
+import { createYoga } from "graphql-yoga";
+import { makeExecutableSchema } from "@graphql-tools/schema";
+import { resolve, join, basename } from "node:path";
+import { readdir, readFile, stat, mkdir, copyFile } from "node:fs/promises";
+import { spawn, type Subprocess } from "bun";
+import matter from "gray-matter";
+import type { TinaConfig, Collection } from "@tinacms/core";
+import { generateClient } from "../codegen/client";
+import { logger, formatTime } from "../utils/logger";
+import { findAvailablePort } from "../utils/ports";
+
+const DEFAULT_PORT = 4001;
+const DEFAULT_HOST = "localhost";
+const DEFAULT_ADMIN_DEV_PORT = 5173;
+const CONFIG_EXTENSIONS = ["ts", "tsx", "js", "jsx"];
+
+export interface DevOptions {
+  port?: number;
+  host?: string;
+  configPath?: string;
+  /** Command to start user's dev server */
+  command?: string;
+  /** Use Vite dev server for admin (HMR) instead of built files */
+  adminDev?: boolean;
+}
+
+/**
+ * Find the tina config file automatically
+ */
+async function findConfigFile(): Promise<string | null> {
+  for (const ext of CONFIG_EXTENSIONS) {
+    const configPath = `tina/config.${ext}`;
+    const fullPath = resolve(process.cwd(), configPath);
+    try {
+      await stat(fullPath);
+      return configPath;
+    } catch {
+      // File doesn't exist, try next
+    }
+  }
+  return null;
+}
+
+/**
+ * Load the TinaCMS config from the project
+ */
+async function loadConfig(configPath: string): Promise<TinaConfig> {
+  const fullPath = resolve(process.cwd(), configPath);
+
+  try {
+    // Use dynamic import - Bun handles TypeScript natively
+    const module = await import(fullPath);
+    return module.default ?? module;
+  } catch (error) {
+    throw new Error(
+      `Failed to load config from ${configPath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/**
+ * Create file system resolvers for GraphQL
+ */
+function createResolvers(config: TinaConfig) {
+  const contentDir = config.local?.contentDir ?? "content";
+
+  return {
+    Query: {
+      // Collections query - returns all collections
+      collections: () => {
+        return config.collections.map((col) => ({
+          name: col.name,
+          label: col.label ?? col.name,
+          path: col.path,
+          format: col.format ?? "md",
+          fields: col.fields.map((f) => ({
+            name: f.name,
+            type: f.type,
+            label: f.label ?? f.name,
+            required: f.required ?? false,
+          })),
+        }));
+      },
+      // Single collection query
+      collection: (_: unknown, args: { name: string }) => {
+        const col = config.collections.find((c) => c.name === args.name);
+        if (!col) return null;
+        return {
+          name: col.name,
+          label: col.label ?? col.name,
+          path: col.path,
+          format: col.format ?? "md",
+          fields: col.fields.map((f) => ({
+            name: f.name,
+            type: f.type,
+            label: f.label ?? f.name,
+            required: f.required ?? false,
+          })),
+        };
+      },
+      // Documents query - returns documents in a collection (optionally in a folder)
+      documents: async (
+        _: unknown,
+        args: { collection: string; folder?: string },
+      ) => {
+        const collection = config.collections.find(
+          (c) => c.name === args.collection,
+        );
+        if (!collection) {
+          return {
+            edges: [],
+            totalCount: 0,
+            pageInfo: { hasNextPage: false, hasPreviousPage: false },
+          };
+        }
+        return listDocumentsWithFolders(collection, contentDir, args.folder);
+      },
+      // Dynamic resolver for get{Collection}
+      ...Object.fromEntries(
+        config.collections.map((collection) => [
+          `get${pascalCase(collection.name)}`,
+          async (_: unknown, args: { relativePath: string }) => {
+            return readDocument(collection, args.relativePath, contentDir);
+          },
+        ]),
+      ),
+      // Dynamic resolver for get{Collection}Connection
+      ...Object.fromEntries(
+        config.collections.map((collection) => [
+          `get${pascalCase(collection.name)}Connection`,
+          async () => {
+            return listDocuments(collection, contentDir);
+          },
+        ]),
+      ),
+    },
+    Mutation: {
+      // Generic createDocument mutation
+      createDocument: async (
+        _: unknown,
+        args: { collection: string; relativePath: string; data: string },
+      ) => {
+        const collection = config.collections.find(
+          (c) => c.name === args.collection,
+        );
+        if (!collection) {
+          throw new Error(`Collection not found: ${args.collection}`);
+        }
+        const params = JSON.parse(args.data);
+        const doc = await createDocument(
+          collection,
+          args.relativePath,
+          params,
+          contentDir,
+        );
+        return {
+          id: `${args.collection}/${args.relativePath}`,
+          filename: args.relativePath,
+          basename: args.relativePath.replace(/\.(md|mdx)$/, ""),
+          relativePath: args.relativePath,
+          extension: args.relativePath.split(".").pop() || "md",
+          isFolder: false,
+          title: params.title || args.relativePath,
+        };
+      },
+      // Create folder mutation
+      createFolder: async (
+        _: unknown,
+        args: { collection: string; folderPath: string },
+      ) => {
+        const collection = config.collections.find(
+          (c) => c.name === args.collection,
+        );
+        if (!collection) {
+          throw new Error(`Collection not found: ${args.collection}`);
+        }
+        const collectionPath = resolve(
+          process.cwd(),
+          collection.path ?? join(contentDir, collection.name),
+        );
+        const fullPath = join(collectionPath, args.folderPath);
+        await mkdir(fullPath, { recursive: true });
+        return {
+          name: args.folderPath.split("/").pop() || args.folderPath,
+          path: args.folderPath,
+        };
+      },
+      // Delete folder mutation
+      deleteFolder: async (
+        _: unknown,
+        args: { collection: string; folderPath: string },
+      ) => {
+        const collection = config.collections.find(
+          (c) => c.name === args.collection,
+        );
+        if (!collection) {
+          throw new Error(`Collection not found: ${args.collection}`);
+        }
+        const collectionPath = resolve(
+          process.cwd(),
+          collection.path ?? join(contentDir, collection.name),
+        );
+        const fullPath = join(collectionPath, args.folderPath);
+        const fs = await import("node:fs/promises");
+        await fs.rm(fullPath, { recursive: true });
+        return true;
+      },
+      // Dynamic resolver for create{Collection}
+      ...Object.fromEntries(
+        config.collections.map((collection) => [
+          `create${pascalCase(collection.name)}`,
+          async (_: unknown, args: { relativePath: string; data: string }) => {
+            const params = JSON.parse(args.data);
+            return createDocument(
+              collection,
+              args.relativePath,
+              params,
+              contentDir,
+            );
+          },
+        ]),
+      ),
+      // Dynamic resolver for update{Collection}
+      ...Object.fromEntries(
+        config.collections.map((collection) => [
+          `update${pascalCase(collection.name)}`,
+          async (_: unknown, args: { relativePath: string; data: string }) => {
+            const params = JSON.parse(args.data);
+            return updateDocument(
+              collection,
+              args.relativePath,
+              params,
+              contentDir,
+            );
+          },
+        ]),
+      ),
+      // Dynamic resolver for delete{Collection}
+      ...Object.fromEntries(
+        config.collections.map((collection) => [
+          `delete${pascalCase(collection.name)}`,
+          async (_: unknown, args: { relativePath: string }) => {
+            return deleteDocument(collection, args.relativePath, contentDir);
+          },
+        ]),
+      ),
+    },
+  };
+}
+
+/**
+ * Pascal case helper
+ */
+function pascalCase(str: string): string {
+  return str
+    .split(/[-_\s]/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join("");
+}
+
+/**
+ * Build GraphQL type definitions from config
+ */
+function buildTypeDefs(config: TinaConfig): string {
+  const collections = config.collections;
+
+  // Build common types
+  let typeDefs = `
+    type Sys {
+      filename: String!
+      basename: String!
+      path: String!
+      relativePath: String!
+      extension: String!
+    }
+
+    type PageInfo {
+      hasNextPage: Boolean!
+      hasPreviousPage: Boolean!
+      startCursor: String
+      endCursor: String
+    }
+
+    type CollectionField {
+      name: String!
+      type: String!
+      label: String
+      required: Boolean
+    }
+
+    type Collection {
+      name: String!
+      label: String!
+      path: String
+      format: String
+      fields: [CollectionField!]!
+    }
+
+    type DocumentNode {
+      id: String!
+      filename: String!
+      basename: String!
+      relativePath: String!
+      extension: String!
+      isFolder: Boolean!
+      title: String
+    }
+
+    type DocumentEdge {
+      cursor: String!
+      node: DocumentNode!
+    }
+
+    type DocumentConnection {
+      totalCount: Int!
+      edges: [DocumentEdge!]!
+      pageInfo: PageInfo!
+    }
+
+    type Folder {
+      name: String!
+      path: String!
+    }
+  `;
+
+  // Build types for each collection
+  for (const collection of collections) {
+    const typeName = pascalCase(collection.name);
+    const fields = collection.fields
+      .map((field) => {
+        const gqlType = fieldToGraphQLTypeName(field);
+        return `  ${field.name}: ${gqlType}`;
+      })
+      .join("\n");
+
+    typeDefs += `
+    type ${typeName} {
+      _sys: Sys!
+${fields}
+    }
+
+    type ${typeName}Edge {
+      cursor: String!
+      node: ${typeName}
+    }
+
+    type ${typeName}Connection {
+      totalCount: Int!
+      edges: [${typeName}Edge]
+      pageInfo: PageInfo!
+    }
+    `;
+  }
+
+  // Build Query type
+  const queryFields = collections
+    .map((collection) => {
+      const typeName = pascalCase(collection.name);
+      return `
+    get${typeName}(relativePath: String!): ${typeName}
+    get${typeName}Connection(first: Int, after: String): ${typeName}Connection`;
+    })
+    .join("\n");
+
+  typeDefs += `
+    type Query {
+      collections: [Collection!]!
+      collection(name: String!): Collection
+      documents(collection: String!, folder: String): DocumentConnection!
+${queryFields}
+    }
+  `;
+
+  // Build Mutation type
+  const mutationFields = collections
+    .map((collection) => {
+      const typeName = pascalCase(collection.name);
+      return `
+    create${typeName}(relativePath: String!, data: String!): ${typeName}
+    update${typeName}(relativePath: String!, data: String!): ${typeName}
+    delete${typeName}(relativePath: String!): Boolean`;
+    })
+    .join("\n");
+
+  typeDefs += `
+    type Mutation {
+      createDocument(collection: String!, relativePath: String!, data: String!): DocumentNode!
+      createFolder(collection: String!, folderPath: String!): Folder!
+      deleteFolder(collection: String!, folderPath: String!): Boolean!
+${mutationFields}
+    }
+  `;
+
+  return typeDefs;
+}
+
+/**
+ * Convert field type to GraphQL type name
+ * Note: We make all fields nullable in GraphQL to handle existing content
+ * that may not have all required fields. Validation happens on writes.
+ */
+function fieldToGraphQLTypeName(field: {
+  type: string;
+  required?: boolean;
+  itemField?: any;
+}): string {
+  let baseType: string;
+
+  switch (field.type) {
+    case "string":
+    case "select":
+    case "datetime":
+    case "image":
+    case "reference":
+    case "rich-text":
+      baseType = "String";
+      break;
+    case "number":
+      baseType = "Float";
+      break;
+    case "boolean":
+      baseType = "Boolean";
+      break;
+    case "array":
+      if (field.itemField) {
+        const itemType = fieldToGraphQLTypeName(field.itemField);
+        baseType = `[${itemType}]`;
+      } else {
+        baseType = "[String]";
+      }
+      break;
+    case "object":
+      baseType = "String"; // JSON string for now
+      break;
+    default:
+      baseType = "String";
+  }
+
+  // Always return nullable types for reads to handle existing content
+  // Validation happens on mutations
+  return baseType;
+}
+
+/**
+ * Read a single document from the file system
+ */
+async function readDocument(
+  collection: Collection,
+  relativePath: string,
+  contentDir: string,
+): Promise<any> {
+  // collection.path is the full path from project root (e.g., "content/posts")
+  // If no path specified, fall back to contentDir/collectionName
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+  const filePath = join(collectionPath, relativePath);
+
+  try {
+    const content = await readFile(filePath, "utf-8");
+    const { data, content: body } = matter(content);
+
+    return {
+      ...data,
+      _body: body,
+      _sys: {
+        filename: relativePath,
+        basename: relativePath.replace(/\.(md|mdx)$/, ""),
+        breadcrumbs: relativePath.split("/"),
+        path: `/${collection.name}/${relativePath}`,
+        relativePath,
+        extension: relativePath.split(".").pop(),
+      },
+    };
+  } catch (error) {
+    throw new Error(`Failed to read document: ${relativePath}`);
+  }
+}
+
+/**
+ * List all documents in a collection
+ */
+async function listDocuments(
+  collection: Collection,
+  contentDir: string,
+): Promise<any> {
+  // collection.path is the full path from project root (e.g., "content/posts")
+  // If no path specified, fall back to contentDir/collectionName
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+
+  try {
+    const files = await readdir(collectionPath, { recursive: true });
+    const docs = await Promise.all(
+      files
+        .filter((f) => f.endsWith(".md") || f.endsWith(".mdx"))
+        .map((f) => readDocument(collection, f, contentDir)),
+    );
+
+    return {
+      edges: docs.map((doc, i) => ({
+        node: doc,
+        cursor: Buffer.from(i.toString()).toString("base64"),
+      })),
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: Buffer.from("0").toString("base64"),
+        endCursor: Buffer.from(String(docs.length - 1)).toString("base64"),
+      },
+      totalCount: docs.length,
+    };
+  } catch (error) {
+    return {
+      edges: [],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+      totalCount: 0,
+    };
+  }
+}
+
+/**
+ * List documents and folders in a collection (with optional folder filter)
+ */
+async function listDocumentsWithFolders(
+  collection: Collection,
+  contentDir: string,
+  folder?: string | null,
+): Promise<any> {
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+  const targetPath = folder ? join(collectionPath, folder) : collectionPath;
+
+  try {
+    const entries = await readdir(targetPath, { withFileTypes: true });
+    const items: Array<{
+      id: string;
+      filename: string;
+      basename: string;
+      relativePath: string;
+      extension: string;
+      isFolder: boolean;
+      title: string | null;
+    }> = [];
+
+    for (const entry of entries) {
+      const relativePath = folder ? join(folder, entry.name) : entry.name;
+
+      if (entry.isDirectory()) {
+        // It's a folder
+        items.push({
+          id: `folder:${relativePath}`,
+          filename: entry.name,
+          basename: entry.name,
+          relativePath,
+          extension: "",
+          isFolder: true,
+          title: entry.name,
+        });
+      } else if (entry.name.endsWith(".md") || entry.name.endsWith(".mdx")) {
+        // It's a markdown file
+        const filePath = join(targetPath, entry.name);
+        let title: string | null = null;
+
+        try {
+          const content = await readFile(filePath, "utf-8");
+          const { data } = matter(content);
+          title = data.title || null;
+        } catch {
+          // Ignore read errors
+        }
+
+        items.push({
+          id: `${collection.name}:${relativePath}`,
+          filename: entry.name,
+          basename: entry.name.replace(/\.(md|mdx)$/, ""),
+          relativePath,
+          extension: entry.name.split(".").pop() || "md",
+          isFolder: false,
+          title,
+        });
+      }
+    }
+
+    // Sort: folders first, then files alphabetically
+    items.sort((a, b) => {
+      if (a.isFolder && !b.isFolder) return -1;
+      if (!a.isFolder && b.isFolder) return 1;
+      return a.filename.localeCompare(b.filename);
+    });
+
+    return {
+      edges: items.map((item, i) => ({
+        node: item,
+        cursor: Buffer.from(i.toString()).toString("base64"),
+      })),
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor:
+          items.length > 0 ? Buffer.from("0").toString("base64") : null,
+        endCursor:
+          items.length > 0
+            ? Buffer.from(String(items.length - 1)).toString("base64")
+            : null,
+      },
+      totalCount: items.length,
+    };
+  } catch (error) {
+    return {
+      edges: [],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor: null,
+      },
+      totalCount: 0,
+    };
+  }
+}
+
+/**
+ * Update a document
+ */
+async function updateDocument(
+  collection: Collection,
+  relativePath: string,
+  params: any,
+  contentDir: string,
+): Promise<any> {
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+  const filePath = join(collectionPath, relativePath);
+
+  try {
+    const { _body, ...frontmatter } = params;
+    const content = matter.stringify(_body || "", frontmatter);
+    await Bun.write(filePath, content);
+
+    return readDocument(collection, relativePath, contentDir);
+  } catch (error) {
+    throw new Error(`Failed to update document: ${relativePath}`);
+  }
+}
+
+/**
+ * Create a document
+ */
+async function createDocument(
+  collection: Collection,
+  relativePath: string,
+  params: any,
+  contentDir: string,
+): Promise<any> {
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+  const filePath = join(collectionPath, relativePath);
+
+  try {
+    const { _body, ...frontmatter } = params;
+    const content = matter.stringify(_body || "", frontmatter);
+    await Bun.write(filePath, content);
+
+    return readDocument(collection, relativePath, contentDir);
+  } catch (error) {
+    throw new Error(`Failed to create document: ${relativePath}`);
+  }
+}
+
+/**
+ * Delete a document
+ */
+async function deleteDocument(
+  collection: Collection,
+  relativePath: string,
+  contentDir: string,
+): Promise<any> {
+  const collectionPath = resolve(
+    process.cwd(),
+    collection.path ?? join(contentDir, collection.name),
+  );
+  const filePath = join(collectionPath, relativePath);
+
+  try {
+    const doc = await readDocument(collection, relativePath, contentDir);
+    const fs = await import("node:fs/promises");
+    await fs.unlink(filePath);
+    return doc;
+  } catch (error) {
+    throw new Error(`Failed to delete document: ${relativePath}`);
+  }
+}
+
+/**
+ * Get the admin app directory from the @tinacms/app package
+ */
+async function getAdminAppDir(): Promise<string | null> {
+  const possiblePaths = [
+    // When running from monorepo
+    resolve(process.cwd(), "node_modules/@tinacms/app/dist/app"),
+    // When running from within packages/cli
+    resolve(import.meta.dir, "../../../app/dist/app"),
+  ];
+
+  for (const path of possiblePaths) {
+    try {
+      const stats = await stat(path);
+      if (stats.isDirectory()) {
+        return path;
+      }
+    } catch {
+      // Path doesn't exist, try next
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Inject config into admin HTML
+ */
+function injectConfigIntoHtml(
+  html: string,
+  config: TinaConfig,
+  host: string,
+  port: number,
+): string {
+  const configScript = `<script>
+    window.__TINA_CONFIG__ = ${JSON.stringify({
+      clientId: config.cloud?.clientId || "local",
+      apiUrl: `http://${host}:${port}/graphql`,
+      branch: config.cloud?.branch || "main",
+    })};
+  </script>`;
+
+  return html.replace("</head>", `${configScript}</head>`);
+}
+
+/**
+ * Generate dev HTML that loads from Vite dev server
+ */
+function generateDevHtml(
+  config: TinaConfig,
+  host: string,
+  port: number,
+  adminDevPort: number,
+): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TinaCMS Admin</title>
+    <script>
+      window.__TINA_CONFIG__ = ${JSON.stringify({
+        clientId: config.cloud?.clientId || "local",
+        apiUrl: `http://${host}:${port}/graphql`,
+        branch: config.cloud?.branch || "main",
+      })};
+    </script>
+  </head>
+  <body class="tina-tailwind">
+    <div id="root"></div>
+    <script type="module" src="http://${host}:${adminDevPort}/src/main.tsx"></script>
+  </body>
+</html>`;
+}
+
+/**
+ * Start Vite dev server for admin app with HMR
+ */
+async function startAdminDevServer(
+  adminAppPackageDir: string,
+  adminDevPort: number,
+): Promise<Subprocess | null> {
+  try {
+    // Start Vite dev server in admin app package
+    const viteProcess = spawn({
+      cmd: ["bun", "run", "vite", "--port", adminDevPort.toString(), "--host"],
+      cwd: adminAppPackageDir,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+
+    // Give Vite a moment to start
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    return viteProcess;
+  } catch (error) {
+    logger.warn(`Failed to start admin dev server: ${error}`);
+    return null;
+  }
+}
+
+/**
+ * Copy admin app files to public/admin directory
+ */
+async function generateAdminFiles(
+  adminAppDir: string,
+  config: TinaConfig,
+  host: string,
+  port: number,
+): Promise<void> {
+  const publicAdminDir = resolve(process.cwd(), "public/admin");
+
+  // Create public/admin directory
+  await mkdir(publicAdminDir, { recursive: true });
+
+  // Read all files from admin app directory
+  const files = await readdir(adminAppDir, { recursive: true });
+
+  for (const file of files) {
+    const srcPath = join(adminAppDir, file);
+    const destPath = join(publicAdminDir, file);
+
+    // Check if it's a file (not directory)
+    const fileStat = await stat(srcPath);
+    if (!fileStat.isFile()) {
+      await mkdir(destPath, { recursive: true });
+      continue;
+    }
+
+    // Ensure parent directory exists
+    const parentDir = join(
+      publicAdminDir,
+      file.split("/").slice(0, -1).join("/"),
+    );
+    if (parentDir !== publicAdminDir) {
+      await mkdir(parentDir, { recursive: true });
+    }
+
+    // For index.html, inject the config
+    if (basename(file) === "index.html") {
+      const html = await readFile(srcPath, "utf-8");
+      const injectedHtml = injectConfigIntoHtml(html, config, host, port);
+      await Bun.write(destPath, injectedHtml);
+    } else {
+      await copyFile(srcPath, destPath);
+    }
+  }
+}
+
+/**
+ * Start the TinaCMS development server
+ */
+export async function dev(options: DevOptions = {}): Promise<void> {
+  const startTime = Date.now();
+  const host = options.host ?? DEFAULT_HOST;
+  const preferredPort = options.port ?? DEFAULT_PORT;
+  const userCommand = options.command;
+
+  // Find config file if not specified
+  const configPath = options.configPath ?? (await findConfigFile());
+  if (!configPath) {
+    throw new Error(
+      `No config file found. Create tina/config.ts or specify --config`,
+    );
+  }
+
+  logger.info(`Starting TinaCMS development server...`);
+  logger.info(`Config: ${configPath}`);
+
+  // Find available port for TinaCMS server
+  const port = await findAvailablePort(preferredPort);
+  if (port !== preferredPort) {
+    logger.info(`Port ${preferredPort} is in use, using port ${port} instead`);
+  }
+
+  // Load TinaCMS config
+  let config: TinaConfig;
+  try {
+    config = await loadConfig(configPath);
+    logger.success(`✓ Config loaded`);
+  } catch (error) {
+    logger.error(`Failed to load config: ${error}`);
+    throw error;
+  }
+
+  // Build GraphQL schema with resolvers
+  const typeDefs = buildTypeDefs(config);
+  const resolvers = createResolvers(config);
+  const schema = makeExecutableSchema({ typeDefs, resolvers });
+  logger.success(`✓ GraphQL schema built`);
+
+  // Generate client
+  const clientOutputDir = resolve(process.cwd(), "tina/__generated__");
+  try {
+    await generateClient(config, clientOutputDir, host, port);
+    logger.success(`✓ Client generated at tina/__generated__/`);
+  } catch (error) {
+    logger.warn(`⚠ Failed to generate client: ${error}`);
+  }
+
+  // Generate admin files to public/admin
+  const adminAppDir = await getAdminAppDir();
+  if (adminAppDir) {
+    try {
+      await generateAdminFiles(adminAppDir, config, host, port);
+      logger.success(`✓ Admin generated at public/admin/`);
+    } catch (error) {
+      logger.warn(`⚠ Failed to generate admin: ${error}`);
+    }
+  } else {
+    logger.warn(
+      `⚠ Admin app not found. Run 'bun run build:app' in @tinacms/app`,
+    );
+  }
+
+  // Create GraphQL Yoga instance
+  const yoga = createYoga({
+    schema,
+    graphqlEndpoint: "/graphql",
+    landingPage: true,
+    context: { config },
+  });
+
+  // Start GraphQL server
+  Bun.serve({
+    port,
+    hostname: host,
+
+    async fetch(req) {
+      const url = new URL(req.url);
+      const pathname = url.pathname;
+
+      // GraphQL endpoint
+      if (pathname === "/graphql" || pathname === "/graphql/") {
+        return yoga.fetch(req);
+      }
+
+      // Health check
+      if (pathname === "/health") {
+        return Response.json({ status: "ok", uptime: Date.now() - startTime });
+      }
+
+      // 404 for everything else - GraphQL server only
+      return new Response("Not Found", { status: 404 });
+    },
+
+    error(error) {
+      logger.error(`Server error: ${error.message}`);
+      return new Response("Internal Server Error", { status: 500 });
+    },
+  });
+
+  const elapsed = formatTime(Date.now() - startTime);
+  logger.success(`\n✨ TinaCMS ready in ${elapsed}`);
+  logger.info(`\n   ➜ GraphQL: http://${host}:${port}/graphql`);
+
+  // Start user's dev server as child process if command provided
+  let userProcess: Subprocess | null = null;
+
+  if (userCommand) {
+    logger.info(`\n   Starting: ${userCommand}\n`);
+
+    const parts = userCommand.split(" ");
+    const cmd = parts[0];
+    const args = parts.slice(1);
+
+    if (cmd) {
+      userProcess = spawn({
+        cmd: [cmd, ...args],
+        cwd: process.cwd(),
+        stdout: "inherit",
+        stderr: "inherit",
+        stdin: "inherit",
+      });
+    }
+  }
+
+  // Handle cleanup on exit
+  const cleanup = () => {
+    if (userProcess) {
+      userProcess.kill();
+    }
+    process.exit(0);
+  };
+
+  process.on("SIGINT", cleanup);
+  process.on("SIGTERM", cleanup);
+}

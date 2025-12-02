@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TinaCMS Admin</title>
+    <script>
+      window.__TINA_CONFIG__ = {"clientId":"local","apiUrl":"http://localhost:4001/graphql","branch":"main","media":{"publicFolder":"public","mediaRoot":""}};
+    </script>
+  </head>
+
+  <!-- Vite HMR preamble - must be before body for React Fast Refresh -->
+  <script type="module">
+    import RefreshRuntime from 'http://localhost:5174/@react-refresh'
+    RefreshRuntime.injectIntoGlobalHook(window)
+    window.$RefreshReg$ = () => {}
+    window.$RefreshSig$ = () => (type) => type
+    window.__vite_plugin_react_preamble_installed__ = true
+  </script>
+  <script type="module" src="http://localhost:5174/@vite/client"></script>
+  <script type="module" src="http://localhost:5174/src/main.tsx"></script>
+
+  <body class="tina-tailwind">
+    <div id="root"></div>
+  </body>
+</html>

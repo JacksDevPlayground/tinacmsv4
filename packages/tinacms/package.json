@@ -1,0 +1,38 @@
+{
+  "name": "tinacms",
+  "version": "4.0.0-alpha.1",
+  "description": "TinaCMS React integration - Main package for React developers",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react && bun run build:types",
+    "build:types": "tsc --emitDeclarationOnly --declaration --declarationMap",
+    "dev": "bun build ./src/index.ts --outdir dist --target node --format esm --external react --external react-dom --external zustand --external lucide-react --watch",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^1.7.7",
+    "@hookform/resolvers": "^5.2.2",
+    "@tinacms/core": "workspace:*",
+    "immer": "^10.1.1",
+    "lucide-react": "^0.468.0",
+    "react-hook-form": "^7.67.0",
+    "zod": "^4.1.13",
+    "zustand": "^5.0.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.1",
+    "bun-types": "latest",
+    "typescript": "^5.7.2"
+  }
+}

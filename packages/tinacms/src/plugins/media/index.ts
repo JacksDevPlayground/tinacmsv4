@@ -1,0 +1,1 @@
+export { LocalMediaPlugin } from "./LocalMediaPlugin";

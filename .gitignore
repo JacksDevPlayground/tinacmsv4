@@ -27,6 +27,10 @@ out/
 build
 dist
 
+# TinaCMS Generated
+public/admin
+tina/__generated__
+
 
 # Debug
 npm-debug.log*

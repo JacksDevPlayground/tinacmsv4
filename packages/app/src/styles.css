@@ -1,0 +1,121 @@
+/* =============================================================================
+   TinaCMS Admin Styles
+   
+   Using standard Tailwind v4 classes. The admin is wrapped in .tina-tailwind
+   to provide a scoping context.
+   ============================================================================= */
+
+/* Import Tailwind CSS v4 */
+@import "tailwindcss";
+
+/* =============================================================================
+   TinaCMS Admin - Theme Variables
+   ============================================================================= */
+
+@theme {
+  /* Strict grayscale palette */
+  --color-tina-background: #ffffff;
+  --color-tina-foreground: #0a0a0a;
+  --color-tina-muted: #737373;
+  --color-tina-muted-foreground: #525252;
+
+  /* Structural borders - high contrast */
+  --color-tina-border: #0a0a0a;
+  --color-tina-border-muted: #d4d4d4;
+
+  /* TinaCMS Brand Colors */
+  --color-tina-orange: #ec4815;
+  --color-tina-orange-dark: #d93d0e;
+
+  /* Action colors - reserved for interactive elements */
+  --color-tina-primary: #ec4815;
+  --color-tina-primary-foreground: #ffffff;
+
+  /* Status colors */
+  --color-tina-success: #16a34a;
+  --color-tina-warning: #ca8a04;
+  --color-tina-destructive: #dc2626;
+
+  /* Sharp corners - brutalist aesthetic */
+  --radius-tina-sm: 0px;
+  --radius-tina-md: 2px;
+  --radius-tina-lg: 4px;
+}
+
+/* =============================================================================
+   Scoped Base Styles - All under .tina-tailwind
+   ============================================================================= */
+
+.tina-tailwind {
+  /* Reset and base styles for admin */
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-tina-background);
+  color: var(--color-tina-foreground);
+  box-sizing: border-box;
+}
+
+.tina-tailwind *,
+.tina-tailwind *::before,
+.tina-tailwind *::after {
+  box-sizing: border-box;
+  border-color: var(--color-tina-border-muted);
+}
+
+/* =============================================================================
+   Scrollbar - Minimal (scoped)
+   ============================================================================= */
+
+.tina-tailwind ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.tina-tailwind ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tina-tailwind ::-webkit-scrollbar-thumb {
+  background: var(--color-tina-border-muted);
+  border: 2px solid var(--color-tina-background);
+}
+
+.tina-tailwind ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-tina-muted);
+}
+
+/* =============================================================================
+   Selection (scoped)
+   ============================================================================= */
+
+.tina-tailwind ::selection {
+  background: var(--color-tina-foreground);
+  color: var(--color-tina-background);
+}
+
+/* =============================================================================
+   Form Element Base Styles
+   ============================================================================= */
+
+/* Buttons - utilitarian rectangles */
+.tina-tailwind button {
+  border-radius: 0;
+  font-weight: 500;
+}
+
+/* Inputs - clean rectangles with strong focus */
+.tina-tailwind input,
+.tina-tailwind textarea,
+.tina-tailwind select {
+  border-radius: 0;
+}
+
+.tina-tailwind input:focus,
+.tina-tailwind textarea:focus,
+.tina-tailwind select:focus {
+  outline: none;
+}

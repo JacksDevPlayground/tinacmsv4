@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* TinaCMS official color palette */
+  --color-tina-blue-light: #2296fe;
+  --color-tina-blue: #2296fe;
+  --color-tina-blue-dark: #0574e4;
+  --color-orange-light: #ea6d43;
+  --color-orange: #ec4815;
+  --color-orange-dark: #d94217;
+  --color-yellow: #f2c94c;
+  --color-green: #6fcf97;
+  --color-black: #1c1b2e;
+  --color-blue: #241748;
+  --color-blue-light: #31215e;
+  --color-white: #fff;
+  --color-gray: #f3f3f3;
+  --color-light-gray: #fafafa;
+  --color-seafoam: #e6faf8;
+  --color-seafoam-dark: #b4f4e0;
+
+  /* Design system tokens */
+  --background: var(--color-white);
+  --foreground: var(--color-black);
+  --card: var(--color-white);
+  --card-foreground: var(--color-black);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-black);
+  --primary: var(--color-tina-blue);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-orange-light);
+  --secondary-foreground: var(--color-white);
+  --muted: var(--color-gray);
+  --muted-foreground: #6b7280;
+  --accent: var(--color-orange);
+  --accent-foreground: var(--color-white);
+  --destructive: #dc2626;
+  --destructive-foreground: var(--color-white);
+  --border: #e5e7eb;
+  --input: var(--color-white);
+  --ring: var(--color-tina-blue);
+  --chart-1: var(--color-tina-blue);
+  --chart-2: var(--color-orange);
+  --chart-3: var(--color-green);
+  --chart-4: var(--color-yellow);
+  --chart-5: var(--color-gray);
+  --radius: 0.5rem;
+  --sidebar: var(--color-white);
+  --sidebar-foreground: var(--color-black);
+  --sidebar-primary: var(--color-orange);
+  --sidebar-primary-foreground: var(--color-white);
+  --sidebar-accent: var(--color-tina-blue);
+  --sidebar-accent-foreground: var(--color-white);
+  --sidebar-border: #e5e7eb;
+  --sidebar-ring: var(--color-orange);
+}
+
+.dark {
+  --background: var(--color-black);
+  --foreground: var(--color-white);
+  --card: var(--color-blue);
+  --card-foreground: var(--color-white);
+  --popover: var(--color-black);
+  --popover-foreground: var(--color-white);
+  --primary: var(--color-tina-blue-light);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-orange-light);
+  --secondary-foreground: var(--color-black);
+  --muted: var(--color-blue-light);
+  --muted-foreground: #9ca3af;
+  --accent: var(--color-orange-light);
+  --accent-foreground: var(--color-black);
+  --destructive: #f87171;
+  --destructive-foreground: var(--color-white);
+  --border: var(--color-blue-light);
+  --input: var(--color-blue);
+  --ring: var(--color-tina-blue-light);
+  --sidebar: var(--color-black);
+  --sidebar-foreground: var(--color-white);
+  --sidebar-primary: var(--color-orange);
+  --sidebar-primary-foreground: var(--color-white);
+  --sidebar-accent: var(--color-blue-light);
+  --sidebar-accent-foreground: var(--color-white);
+  --sidebar-border: var(--color-blue-light);
+  --sidebar-ring: var(--color-orange);
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Monaco, "Cascadia Mono", monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}

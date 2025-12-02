@@ -1,0 +1,35 @@
+{
+  "name": "playground-next",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "next": "./node_modules/.bin/next",
+    "dev": "tinacms dev -c 'bun run next dev'",
+    "dev:next": "bun run next dev",
+    "dev:tina": "tinacms dev",
+    "build": "tinacms build && NODE_ENV=production bun run next build",
+    "start": "bun run next start",
+    "lint": "bun run next lint",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.1.11",
+    "gray-matter": "^4.0.3",
+    "lucide-react": "^0.468.0",
+    "next": "15.5.6",
+    "postcss": "^8.5.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.1.11"
+  },
+  "devDependencies": {
+    "@tinacms/cli": "workspace:*",
+    "@tinacms/core": "workspace:*",
+    "@tinacms/typescript-config": "workspace:*",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.2",
+    "typescript": "5.9.2"
+  }
+}
