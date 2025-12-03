@@ -7,6 +7,9 @@ import {
   SelectFieldPlugin,
   TextareaFieldPlugin,
   ArrayFieldPlugin,
+  ImageFieldPlugin,
+  ObjectFieldPlugin,
+  ReferenceFieldPlugin,
 } from "./plugins/fields";
 import { LocalMediaPlugin } from "./plugins/media";
 
@@ -24,6 +27,9 @@ export function initializeTinaCMS() {
   store.registerFieldPlugin(SelectFieldPlugin);
   store.registerFieldPlugin(TextareaFieldPlugin);
   store.registerFieldPlugin(ArrayFieldPlugin);
+  store.registerFieldPlugin(ImageFieldPlugin);
+  store.registerFieldPlugin(ObjectFieldPlugin);
+  store.registerFieldPlugin(ReferenceFieldPlugin);
 
   // Register media plugin (default to local storage)
   store.registerMediaPlugin(LocalMediaPlugin);

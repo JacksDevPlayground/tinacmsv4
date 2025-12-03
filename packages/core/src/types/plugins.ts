@@ -19,8 +19,13 @@ export interface FieldPluginProps<T = unknown> {
   value: T;
   /** Callback to update the value */
   onChange: (value: T) => void;
-  /** Validation error message */
+  /** Validation error message for this field */
   error?: string;
+  /**
+   * Nested errors for object/array fields
+   * Keys are relative paths like "title" or "[0].name"
+   */
+  fieldErrors?: Record<string, string>;
   /** Whether the field is disabled */
   disabled?: boolean;
 }

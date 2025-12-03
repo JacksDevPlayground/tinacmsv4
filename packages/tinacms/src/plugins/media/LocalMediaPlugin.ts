@@ -27,11 +27,14 @@ export const LocalMediaPlugin = defineMediaPlugin({
   /**
    * Upload a file to the local media directory
    */
-  async upload(file: File, _path?: string): Promise<MediaItem> {
+  async upload(file: File, directory?: string): Promise<MediaItem> {
     const apiUrl = getApiUrl();
 
     const formData = new FormData();
     formData.append("file", file);
+    if (directory && directory !== "/") {
+      formData.append("directory", directory);
+    }
 
     const response = await fetch(`${apiUrl}/api/media`, {
       method: "POST",

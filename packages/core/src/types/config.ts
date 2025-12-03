@@ -3,6 +3,22 @@ import { FieldSchema } from "./fields";
 import type { FrameworkAdapter } from "./adapter";
 
 // =============================================================================
+// Search Plugin Types (defined here to avoid circular deps with @tinacms/search)
+// =============================================================================
+
+/**
+ * Search plugin configuration type.
+ * The actual SearchPlugin interface is defined in @tinacms/search,
+ * but we need a compatible type here for config validation.
+ */
+export interface SearchPluginConfig {
+  /** Plugin type marker */
+  __type: "search-plugin";
+  /** Plugin name (e.g., 'local', 'algolia') */
+  name: string;
+}
+
+// =============================================================================
 // Router Types for Visual Editing
 // =============================================================================
 
@@ -306,10 +322,10 @@ export const TinaConfigSchema = z.object({
     .optional(),
   /** Search configuration */
   search: z
-    .object({
-      enabled: z.boolean().default(false),
-      indexFields: z.array(z.string()).optional(),
-    })
+    .union([
+      z.literal(false), // Explicitly disable search
+      z.custom<SearchPluginConfig>(), // Custom search plugin
+    ])
     .optional(),
   /**
    * Framework adapter for visual editing

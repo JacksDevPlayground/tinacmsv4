@@ -20,13 +20,18 @@ export const DatetimeFieldPlugin = defineFieldPlugin<string>({
       }
     };
 
+    // Check if label should be hidden (explicitly set to undefined in array context)
+    const showLabel = field.label !== undefined;
+
     return (
       <div style={styles.fieldWrapper}>
-        <label style={styles.label}>
-          {field.label || field.name}
-          {field.required && <span style={styles.required}>*</span>}
-        </label>
-        {field.description && (
+        {showLabel && (
+          <label style={styles.label}>
+            {field.label || field.name}
+            {field.required && <span style={styles.required}>*</span>}
+          </label>
+        )}
+        {showLabel && field.description && (
           <p style={styles.description}>{field.description}</p>
         )}
         <input
@@ -89,7 +94,9 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 16px",
     fontSize: "14px",
     fontFamily: "ui-monospace, 'SF Mono', Monaco, monospace",
-    border: "2px solid #d4d4d4",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: "#d4d4d4",
     borderRadius: "4px",
     backgroundColor: "#ffffff",
     color: "#0a0a0a",

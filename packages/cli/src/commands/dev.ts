@@ -8,6 +8,7 @@ import {
   mkdir,
   copyFile,
   unlink,
+  watch,
 } from "node:fs/promises";
 import { spawn, type Subprocess } from "bun";
 import matter from "gray-matter";
@@ -15,11 +16,76 @@ import type { TinaConfig, Collection } from "@tinacms/core";
 import { generateClient } from "../codegen/client";
 import { logger, formatTime } from "../utils/logger";
 import { findAvailablePort } from "../utils/ports";
+import {
+  localSearchPlugin,
+  type SearchPlugin,
+  type SearchDocument,
+  type SearchQueryOptions,
+  type SearchCollectionInfo,
+} from "@tinacms/search";
 
 const DEFAULT_PORT = 4001;
 const DEFAULT_HOST = "localhost";
 const DEFAULT_ADMIN_DEV_PORT = 5173;
 const CONFIG_EXTENSIONS = ["ts", "tsx", "js", "jsx"];
+
+/**
+ * Convert a field definition to the GraphQL CollectionField format
+ * Recursively handles nested fields for object types and itemField for arrays
+ */
+function convertFieldToGraphQL(field: any): any {
+  const result: any = {
+    name: field.name,
+    type: field.type,
+    label: field.label ?? field.name,
+    description: field.description ?? null,
+    required: field.required ?? false,
+    component: field.component ?? null,
+  };
+
+  // Handle select/radio options
+  if (field.type === "select" || field.type === "radio") {
+    if (field.options) {
+      result.options = field.options.map((opt: any) => {
+        if (typeof opt === "string") {
+          return { label: opt, value: opt };
+        }
+        return { label: opt.label ?? opt.value, value: opt.value };
+      });
+    }
+  }
+
+  // Handle object fields - include nested fields
+  if (field.type === "object" && field.fields) {
+    result.fields = field.fields.map((f: any) => convertFieldToGraphQL(f));
+    result.displayType = field.displayType ?? null;
+  }
+
+  // Handle reference fields - include collections
+  if (field.type === "reference" && field.collections) {
+    result.collections = field.collections;
+  }
+
+  // Handle array fields - include itemField
+  if (field.type === "array") {
+    result.displayType = field.displayType ?? null;
+    result.addLabel = field.addLabel ?? null;
+
+    if (field.itemField) {
+      result.itemField = convertFieldToGraphQL(field.itemField);
+    } else if (field.fields) {
+      // Array of objects - create a synthetic object itemField
+      result.itemField = {
+        name: "_item",
+        type: "object",
+        label: "Item",
+        fields: field.fields.map((f: any) => convertFieldToGraphQL(f)),
+      };
+    }
+  }
+
+  return result;
+}
 
 export interface DevOptions {
   port?: number;
@@ -78,12 +144,7 @@ function createResolvers(config: TinaConfig) {
           label: col.label ?? col.name,
           path: col.path,
           format: col.format ?? "md",
-          fields: col.fields.map((f) => ({
-            name: f.name,
-            type: f.type,
-            label: f.label ?? f.name,
-            required: f.required ?? false,
-          })),
+          fields: col.fields.map((f) => convertFieldToGraphQL(f)),
         }));
       },
       // Single collection query
@@ -95,27 +156,14 @@ function createResolvers(config: TinaConfig) {
           label: col.label ?? col.name,
           path: col.path,
           format: col.format ?? "md",
-          fields: col.fields.map((f) => {
-            const options = (f as any).options || [];
-            return {
-              name: f.name,
-              type: f.type,
-              label: f.label ?? f.name,
-              required: f.required ?? false,
-              component: (f as any).component,
-              options: options.map((opt: any) =>
-                typeof opt === "string"
-                  ? { label: opt, value: opt }
-                  : { label: opt.label, value: opt.value },
-              ),
-            };
-          }),
+          fields: col.fields.map((f) => convertFieldToGraphQL(f)),
         };
       },
       // Documents query - returns documents in a collection (optionally in a folder)
+      // If recursive=true, returns all documents recursively (no folders)
       documents: async (
         _: unknown,
-        args: { collection: string; folder?: string },
+        args: { collection: string; folder?: string; recursive?: boolean },
       ) => {
         const collection = config.collections.find(
           (c) => c.name === args.collection,
@@ -126,6 +174,9 @@ function createResolvers(config: TinaConfig) {
             totalCount: 0,
             pageInfo: { hasNextPage: false, hasPreviousPage: false },
           };
+        }
+        if (args.recursive) {
+          return listDocumentsRecursively(collection);
         }
         return listDocumentsWithFolders(collection, args.folder);
       },
@@ -283,9 +334,20 @@ function buildTypeDefs(config: TinaConfig): string {
       name: String!
       type: String!
       label: String
+      description: String
       required: Boolean
       component: String
       options: [SelectOption]
+      # For object fields - nested fields
+      fields: [CollectionField]
+      # For reference fields - referenced collection names
+      collections: [String]
+      # For array fields - the item field definition
+      itemField: CollectionField
+      # Display mode for object/array fields
+      displayType: String
+      # For array fields - add button label
+      addLabel: String
     }
 
     type Collection {
@@ -366,7 +428,7 @@ ${fields}
     type Query {
       collections: [Collection!]!
       collection(name: String!): Collection
-      documents(collection: String!, folder: String): DocumentConnection!
+      documents(collection: String!, folder: String, recursive: Boolean): DocumentConnection!
 ${queryFields}
     }
   `;
@@ -444,6 +506,7 @@ function fieldToGraphQLTypeName(field: {
 /**
  * Normalize field values based on field definitions
  * - Ensures array fields always return arrays (converts scalars to single-element arrays)
+ * - Converts object fields to JSON strings for GraphQL
  * - Returns undefined/null for missing optional fields
  */
 function normalizeFieldValue(
@@ -455,16 +518,37 @@ function normalizeFieldValue(
       return []; // Return empty array for missing array fields
     }
     if (Array.isArray(value)) {
+      // If array items are objects, convert each to JSON string
+      if (field.itemField?.type === "object") {
+        return value.map((item) =>
+          typeof item === "object" && item !== null
+            ? JSON.stringify(item)
+            : item,
+        );
+      }
       return value;
     }
     // Convert scalar to single-element array
     return [value];
   }
+
+  if (field.type === "object") {
+    // Convert objects to JSON strings for GraphQL
+    if (value === undefined || value === null) {
+      return null;
+    }
+    if (typeof value === "object") {
+      return JSON.stringify(value);
+    }
+    return value;
+  }
+
   return value;
 }
 
 /**
  * Normalize document data based on collection field definitions
+ * Recursively handles nested objects and arrays
  */
 function normalizeDocumentData(
   data: Record<string, unknown>,
@@ -554,6 +638,87 @@ async function listDocuments(collection: Collection): Promise<any> {
       totalCount: 0,
     };
   }
+}
+
+/**
+ * List all documents recursively in a collection (no folders, just documents)
+ * Used by ReferenceFieldPlugin to get all referenceable documents
+ */
+async function listDocumentsRecursively(collection: Collection): Promise<any> {
+  const collectionPath = resolve(process.cwd(), collection.path);
+  const items: Array<{
+    id: string;
+    filename: string;
+    basename: string;
+    relativePath: string;
+    extension: string;
+    isFolder: boolean;
+    title: string | null;
+  }> = [];
+
+  async function traverse(currentPath: string, relativeTo: string = "") {
+    try {
+      const entries = await readdir(currentPath, { withFileTypes: true });
+
+      for (const entry of entries) {
+        const relativePath = relativeTo
+          ? join(relativeTo, entry.name)
+          : entry.name;
+
+        if (entry.isDirectory()) {
+          // Recurse into subdirectory
+          await traverse(join(currentPath, entry.name), relativePath);
+        } else if (entry.name.endsWith(".md") || entry.name.endsWith(".mdx")) {
+          // It's a markdown file
+          const filePath = join(currentPath, entry.name);
+          let title: string | null = null;
+
+          try {
+            const content = await readFile(filePath, "utf-8");
+            const { data } = matter(content);
+            title = data.title || null;
+          } catch {
+            // Ignore read errors
+          }
+
+          items.push({
+            id: `${collection.name}:${relativePath}`,
+            filename: entry.name,
+            basename: entry.name.replace(/\.(md|mdx)$/, ""),
+            relativePath,
+            extension: entry.name.split(".").pop() || "md",
+            isFolder: false,
+            title,
+          });
+        }
+      }
+    } catch {
+      // Ignore directory read errors
+    }
+  }
+
+  await traverse(collectionPath);
+
+  // Sort alphabetically by relativePath
+  items.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+
+  return {
+    edges: items.map((item, i) => ({
+      node: item,
+      cursor: Buffer.from(i.toString()).toString("base64"),
+    })),
+    pageInfo: {
+      hasNextPage: false,
+      hasPreviousPage: false,
+      startCursor:
+        items.length > 0 ? Buffer.from("0").toString("base64") : null,
+      endCursor:
+        items.length > 0
+          ? Buffer.from(String(items.length - 1)).toString("base64")
+          : null,
+    },
+    totalCount: items.length,
+  };
 }
 
 /**
@@ -763,6 +928,7 @@ function getMimeType(filename: string): string {
     ".png": "image/png",
     ".gif": "image/gif",
     ".webp": "image/webp",
+    ".avif": "image/avif",
     ".svg": "image/svg+xml",
     ".ico": "image/x-icon",
     ".mp4": "video/mp4",
@@ -904,16 +1070,24 @@ async function listMediaFiles(
 async function uploadMediaFile(
   config: TinaConfig,
   file: File,
+  directory?: string,
 ): Promise<MediaFile> {
   const mediaDir = getMediaDir(config);
   const urlPath = getMediaUrlPath(config);
 
-  // Ensure media directory exists
-  await mkdir(mediaDir, { recursive: true });
+  // Determine target directory (sanitize the path)
+  const sanitizedDir = directory
+    ? directory.split("/").filter(Boolean).join("/")
+    : "";
+  const targetDir = sanitizedDir ? join(mediaDir, sanitizedDir) : mediaDir;
+  const urlDir = sanitizedDir ? `${urlPath}/${sanitizedDir}` : urlPath;
+
+  // Ensure target directory exists
+  await mkdir(targetDir, { recursive: true });
 
   // Generate unique filename if file already exists
   let filename = file.name;
-  let filePath = join(mediaDir, filename);
+  let filePath = join(targetDir, filename);
 
   try {
     await stat(filePath);
@@ -921,7 +1095,7 @@ async function uploadMediaFile(
     const ext = extname(filename);
     const name = basename(filename, ext);
     filename = `${name}-${Date.now()}${ext}`;
-    filePath = join(mediaDir, filename);
+    filePath = join(targetDir, filename);
   } catch {
     // File doesn't exist, use original name
   }
@@ -932,13 +1106,16 @@ async function uploadMediaFile(
 
   const fileStat = await stat(filePath);
 
+  // Build the relative path for ID (includes subdirectory if present)
+  const relativePath = sanitizedDir ? `${sanitizedDir}/${filename}` : filename;
+
   return {
-    id: Buffer.from(filename).toString("base64url"),
+    id: Buffer.from(relativePath).toString("base64url"),
     filename,
-    src: `${urlPath}/${filename}`,
+    src: `${urlDir}/${filename}`,
     type: file.type || getMimeType(filename),
     size: fileStat.size,
-    directory: "/",
+    directory: sanitizedDir || "/",
     createdAt: fileStat.mtime.toISOString(),
   };
 }
@@ -1005,6 +1182,160 @@ async function createMediaFolder(
     name: sanitizedPath.split("/").pop() || sanitizedPath,
     path: sanitizedPath,
   };
+}
+
+// =============================================================================
+// Search Indexing Functions
+// =============================================================================
+
+/** Global search plugin instance (initialized on server start) */
+let searchPlugin: SearchPlugin | null = null;
+
+/**
+ * Initialize the search index with the local search plugin
+ */
+function initSearchIndex(): SearchPlugin {
+  searchPlugin = localSearchPlugin();
+  return searchPlugin;
+}
+
+/**
+ * Index all documents from all collections
+ */
+async function indexAllDocuments(config: TinaConfig): Promise<number> {
+  if (!searchPlugin) {
+    searchPlugin = initSearchIndex();
+  }
+
+  // Notify start of indexing
+  await searchPlugin.indexer.onStartIndexing?.();
+
+  let totalDocs = 0;
+
+  for (const collection of config.collections) {
+    // Register collection field configuration for search
+    // This tells the indexer which fields are searchable and their boost values
+    if (searchPlugin.indexer.registerCollection) {
+      const collectionInfo: SearchCollectionInfo = {
+        name: collection.name,
+        label: collection.label,
+        path: collection.path,
+        fields: collection.fields.map((field) => ({
+          name: field.name,
+          type: field.type,
+          searchable: (field as any).searchable,
+          searchBoost: (field as any).searchBoost,
+        })),
+      };
+      searchPlugin.indexer.registerCollection(collectionInfo);
+    }
+
+    const docs = await getAllDocumentsForSearch(collection);
+    if (docs.length > 0) {
+      await searchPlugin.indexer.put(docs);
+      totalDocs += docs.length;
+    }
+  }
+
+  // Notify indexing complete
+  await searchPlugin.indexer.onFinishIndexing?.();
+
+  return totalDocs;
+}
+
+/**
+ * Get all documents in a collection recursively for search indexing
+ */
+async function getAllDocumentsForSearch(
+  collection: Collection,
+): Promise<SearchDocument[]> {
+  const collectionPath = resolve(process.cwd(), collection.path);
+  const docs: SearchDocument[] = [];
+
+  try {
+    const files = await readdir(collectionPath, { recursive: true });
+
+    for (const file of files) {
+      if (!file.endsWith(".md") && !file.endsWith(".mdx")) continue;
+
+      const filePath = join(collectionPath, file);
+      try {
+        const content = await readFile(filePath, "utf-8");
+        const { data, content: body } = matter(content);
+
+        // Create search document with system fields
+        const searchDoc: SearchDocument = {
+          _id: `${collection.name}/${file}`,
+          _collection: collection.name,
+          _relativePath: file,
+          _filename: basename(file),
+          ...data,
+          // Include body excerpt for search (first 500 chars)
+          _bodyExcerpt: body.slice(0, 500),
+        };
+
+        docs.push(searchDoc);
+      } catch (err) {
+        // Skip files that can't be read
+        logger.warn(`Failed to index ${file}: ${err}`);
+      }
+    }
+  } catch (err) {
+    // Collection directory doesn't exist
+    logger.warn(`Failed to read collection ${collection.name}: ${err}`);
+  }
+
+  return docs;
+}
+
+/**
+ * Re-index a single document (called on file change)
+ */
+async function reindexDocument(
+  config: TinaConfig,
+  collectionName: string,
+  relativePath: string,
+): Promise<void> {
+  if (!searchPlugin) return;
+
+  const collection = config.collections.find((c) => c.name === collectionName);
+  if (!collection) return;
+
+  const collectionPath = resolve(process.cwd(), collection.path);
+  const filePath = join(collectionPath, relativePath);
+
+  try {
+    const content = await readFile(filePath, "utf-8");
+    const { data, content: body } = matter(content);
+
+    const searchDoc: SearchDocument = {
+      _id: `${collectionName}/${relativePath}`,
+      _collection: collectionName,
+      _relativePath: relativePath,
+      _filename: basename(relativePath),
+      ...data,
+      _bodyExcerpt: body.slice(0, 500),
+    };
+
+    await searchPlugin.indexer.put([searchDoc]);
+  } catch (err) {
+    // File was probably deleted, remove from index
+    await searchPlugin.indexer.del([`${collectionName}/${relativePath}`]);
+  }
+}
+
+/**
+ * Execute a search query
+ */
+async function executeSearch(
+  query: string,
+  options?: SearchQueryOptions,
+): Promise<any> {
+  if (!searchPlugin) {
+    throw new Error("Search not initialized");
+  }
+
+  return searchPlugin.client.query(query, options);
 }
 
 // =============================================================================
@@ -1228,6 +1559,7 @@ function generateDevHtml(
 async function startAdminDevServer(
   adminAppPackageDir: string,
   port: number,
+  graphqlPort: number,
 ): Promise<Subprocess | null> {
   try {
     // Start Vite dev server on the specified port
@@ -1244,10 +1576,14 @@ async function startAdminDevServer(
         "--strictPort",
       ],
       cwd: adminAppPackageDir,
-      // Pass the user's project root so virtual:tina-config can find tina/config.ts
+      // Pass environment variables for the admin app
       env: {
         ...process.env,
+        // Project root for virtual:tina-config to find tina/config.ts
         TINA_PROJECT_ROOT: process.cwd(),
+        // GraphQL and API URLs injected into the app via Vite's define
+        TINA_GRAPHQL_URL: `http://localhost:${graphqlPort}/graphql`,
+        TINA_API_URL: `http://localhost:${graphqlPort}`,
       },
       stdout: "inherit",
       stderr: "inherit",
@@ -1391,6 +1727,15 @@ export async function dev(options: DevOptions = {}): Promise<void> {
     logger.warn(`⚠ Failed to generate client: ${error}`);
   }
 
+  // Initialize search index and index all documents
+  try {
+    initSearchIndex();
+    const docCount = await indexAllDocuments(config);
+    logger.success(`✓ Search index built (${docCount} documents)`);
+  } catch (error) {
+    logger.warn(`⚠ Failed to build search index: ${error}`);
+  }
+
   // Start Vite dev server for admin app (HMR support)
   let adminDevProcess: Subprocess | null = null;
   let adminDevPort = DEFAULT_ADMIN_DEV_PORT;
@@ -1408,6 +1753,7 @@ export async function dev(options: DevOptions = {}): Promise<void> {
       adminDevProcess = await startAdminDevServer(
         adminAppPackageDir,
         adminDevPort,
+        port,
       );
       if (adminDevProcess) {
         logger.success(`✓ Admin dev server started on port ${adminDevPort}`);
@@ -1501,6 +1847,7 @@ export async function dev(options: DevOptions = {}): Promise<void> {
             try {
               const formData = await req.formData();
               const file = formData.get("file") as File | null;
+              const directory = formData.get("directory") as string | null;
 
               if (!file) {
                 return Response.json(
@@ -1509,7 +1856,11 @@ export async function dev(options: DevOptions = {}): Promise<void> {
                 );
               }
 
-              const mediaFile = await uploadMediaFile(config, file);
+              const mediaFile = await uploadMediaFile(
+                config,
+                file,
+                directory || undefined,
+              );
               return Response.json(
                 { file: mediaFile },
                 { headers: corsHeaders },
@@ -1603,6 +1954,58 @@ export async function dev(options: DevOptions = {}): Promise<void> {
           }
         }
 
+        // Search API endpoint
+        if (pathname === "/api/search" || pathname === "/api/search/") {
+          const corsHeaders = {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+          };
+
+          if (req.method === "OPTIONS") {
+            return new Response(null, { status: 204, headers: corsHeaders });
+          }
+
+          // GET - Search documents
+          if (req.method === "GET") {
+            try {
+              const query = url.searchParams.get("q") || "";
+              const collectionsParam = url.searchParams.get("collections");
+              const cursor = url.searchParams.get("cursor") || undefined;
+              const limitParam = url.searchParams.get("limit");
+
+              if (!query.trim()) {
+                return Response.json(
+                  {
+                    results: [],
+                    total: 0,
+                    nextCursor: null,
+                    prevCursor: null,
+                  },
+                  { headers: corsHeaders },
+                );
+              }
+
+              const options: SearchQueryOptions = {
+                collections: collectionsParam
+                  ? collectionsParam.split(",")
+                  : undefined,
+                cursor,
+                limit: limitParam ? parseInt(limitParam, 10) : undefined,
+              };
+
+              const results = await executeSearch(query, options);
+              return Response.json(results, { headers: corsHeaders });
+            } catch (error) {
+              logger.error(`Search failed: ${error}`);
+              return Response.json(
+                { error: "Search failed" },
+                { status: 500, headers: corsHeaders },
+              );
+            }
+          }
+        }
+
         // 404 for everything else - GraphQL server only
         return new Response("Not Found", { status: 404 });
       },
@@ -1661,13 +2064,18 @@ export async function dev(options: DevOptions = {}): Promise<void> {
             try {
               const formData = await req.formData();
               const file = formData.get("file") as File | null;
+              const directory = formData.get("directory") as string | null;
               if (!file) {
                 return Response.json(
                   { error: "No file provided" },
                   { status: 400, headers: corsHeaders },
                 );
               }
-              const mediaFile = await uploadMediaFile(config, file);
+              const mediaFile = await uploadMediaFile(
+                config,
+                file,
+                directory || undefined,
+              );
               return Response.json(
                 { file: mediaFile },
                 { headers: corsHeaders },
@@ -1739,6 +2147,56 @@ export async function dev(options: DevOptions = {}): Promise<void> {
                       ? error.message
                       : "Folder creation failed",
                 },
+                { status: 500, headers: corsHeaders },
+              );
+            }
+          }
+        }
+
+        // Search API endpoint (fallback server)
+        if (pathname === "/api/search" || pathname === "/api/search/") {
+          const corsHeaders = {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+          };
+
+          if (req.method === "OPTIONS") {
+            return new Response(null, { status: 204, headers: corsHeaders });
+          }
+
+          if (req.method === "GET") {
+            try {
+              const query = url.searchParams.get("q") || "";
+              const collectionsParam = url.searchParams.get("collections");
+              const cursor = url.searchParams.get("cursor") || undefined;
+              const limitParam = url.searchParams.get("limit");
+
+              if (!query.trim()) {
+                return Response.json(
+                  {
+                    results: [],
+                    total: 0,
+                    nextCursor: null,
+                    prevCursor: null,
+                  },
+                  { headers: corsHeaders },
+                );
+              }
+
+              const options: SearchQueryOptions = {
+                collections: collectionsParam
+                  ? collectionsParam.split(",")
+                  : undefined,
+                cursor,
+                limit: limitParam ? parseInt(limitParam, 10) : undefined,
+              };
+
+              const results = await executeSearch(query, options);
+              return Response.json(results, { headers: corsHeaders });
+            } catch (error) {
+              return Response.json(
+                { error: "Search failed" },
                 { status: 500, headers: corsHeaders },
               );
             }

@@ -31,6 +31,17 @@ export const BaseFieldSchema = z.object({
   required: z.boolean().default(false),
   /** Custom field plugin component name (references defineFieldPlugin) */
   component: z.string().optional(),
+  /**
+   * Whether this field is searchable (default: true)
+   * Set to false to exclude from search index
+   */
+  searchable: z.boolean().optional(),
+  /**
+   * Search boost multiplier (default: 1)
+   * Higher values make matches in this field rank higher
+   * Example: title field might use boost: 2
+   */
+  searchBoost: z.number().optional(),
 });
 
 export type BaseField = z.infer<typeof BaseFieldSchema>;
@@ -106,6 +117,13 @@ export type DateTimeField = z.infer<typeof DateTimeFieldSchema>;
 
 export const ImageFieldSchema = BaseFieldSchema.extend({
   type: z.literal("image"),
+  /**
+   * Default upload directory for images selected via this field.
+   * When set, the media picker will open to this directory and uploads
+   * will be placed here by default.
+   * Example: "uploads/blog" or "images/products"
+   */
+  uploadDir: z.string().optional(),
 });
 
 export type ImageField = z.infer<typeof ImageFieldSchema>;
@@ -137,18 +155,27 @@ export type ReferenceField = z.infer<typeof ReferenceFieldSchema>;
 // Object Field (for nested objects)
 // =============================================================================
 
+export const ObjectDisplayTypeSchema = z.enum(["window", "flat", "panel"]);
+export type ObjectDisplayType = z.infer<typeof ObjectDisplayTypeSchema>;
+
 export const ObjectFieldSchema: z.ZodType<ObjectField> = BaseFieldSchema.extend(
   {
     type: z.literal("object"),
-    fields: z.lazy(() => z.array(FieldSchema)),
+    /** Nested fields - must have at least one field */
+    fields: z.lazy(() => z.array(FieldSchema).nonempty()),
     templates: z.array(z.any()).optional(),
+    /** How to display the object in the UI */
+    displayType: ObjectDisplayTypeSchema.default("window"),
   },
 ) as z.ZodType<ObjectField>;
 
 export interface ObjectField extends BaseField {
   type: "object";
-  fields: Field[];
+  /** Nested fields - must have at least one field */
+  fields: [Field, ...Field[]];
   templates?: unknown[];
+  /** How to display the object in the UI (default: window) */
+  displayType?: ObjectDisplayType;
 }
 
 // =============================================================================

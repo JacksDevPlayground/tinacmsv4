@@ -16,6 +16,7 @@
     "tina": "bun packages/cli/bin/tina.js"
   },
   "devDependencies": {
+    "@types/bun": "^1.3.3",
     "prettier": "^3.6.2",
     "turbo": "^2.6.1",
     "typescript": "5.9.2"

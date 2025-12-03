@@ -415,18 +415,50 @@ function useTinaInternal<T extends object>({
     initializeMessageHandler();
   }, []);
 
-  // Notify admin of route changes
+  // Notify admin of route changes (on connection and on navigation)
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      connectionState.state === "connected"
-    ) {
+    if (typeof window === "undefined") return;
+    if (connectionState.state !== "connected") return;
+
+    // Send current route on connection
+    const sendCurrentRoute = () => {
       const searchParams: Record<string, string> = {};
       new URLSearchParams(window.location.search).forEach((value, key) => {
         searchParams[key] = value;
       });
       notifyRouteChange(window.location.pathname, searchParams);
-    }
+    };
+
+    // Send immediately on connection
+    sendCurrentRoute();
+
+    // Listen for navigation events (popstate for back/forward, and custom event for pushState)
+    const handlePopState = () => {
+      sendCurrentRoute();
+    };
+
+    // Monkey-patch pushState/replaceState to detect SPA navigation
+    const originalPushState = history.pushState.bind(history);
+    const originalReplaceState = history.replaceState.bind(history);
+
+    history.pushState = function (...args) {
+      originalPushState(...args);
+      sendCurrentRoute();
+    };
+
+    history.replaceState = function (...args) {
+      originalReplaceState(...args);
+      sendCurrentRoute();
+    };
+
+    window.addEventListener("popstate", handlePopState);
+
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      // Restore original methods
+      history.pushState = originalPushState;
+      history.replaceState = originalReplaceState;
+    };
   }, [connectionState.state]);
 
   // Sync data when initialData changes (SSR updates)

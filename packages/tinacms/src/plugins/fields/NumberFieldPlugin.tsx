@@ -9,13 +9,20 @@ export const NumberFieldPlugin = defineFieldPlugin<number>({
   Component: ({ field, value, onChange, error, disabled }) => {
     const [isFocused, setIsFocused] = useState(false);
 
+    // Check if label should be hidden (explicitly set to undefined in array context)
+    const showLabel = field.label !== undefined;
+    // When inside an array item, use borderless style
+    const isInArrayContext = !showLabel;
+
     return (
       <div style={styles.fieldWrapper}>
-        <label style={styles.label}>
-          {field.label || field.name}
-          {field.required && <span style={styles.required}>*</span>}
-        </label>
-        {field.description && (
+        {showLabel && (
+          <label style={styles.label}>
+            {field.label || field.name}
+            {field.required && <span style={styles.required}>*</span>}
+          </label>
+        )}
+        {showLabel && field.description && (
           <p style={styles.description}>{field.description}</p>
         )}
         <input
@@ -31,7 +38,8 @@ export const NumberFieldPlugin = defineFieldPlugin<number>({
           placeholder="0"
           style={{
             ...styles.input,
-            ...(isFocused ? styles.inputFocus : {}),
+            ...(isInArrayContext ? styles.inputInArray : {}),
+            ...(isFocused && !isInArrayContext ? styles.inputFocus : {}),
             ...(disabled ? styles.inputDisabled : {}),
             ...(error ? styles.inputError : {}),
             fontFamily: "ui-monospace, 'SF Mono', Monaco, monospace",
@@ -82,12 +90,19 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 16px",
     fontSize: "14px",
     fontFamily: "inherit",
-    border: "2px solid #d4d4d4",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: "#d4d4d4",
     borderRadius: "4px",
     backgroundColor: "#ffffff",
     color: "#0a0a0a",
     outline: "none",
     transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+  },
+  inputInArray: {
+    border: "none",
+    backgroundColor: "transparent",
+    padding: "10px 12px",
   },
   inputFocus: {
     borderColor: "#3b82f6",

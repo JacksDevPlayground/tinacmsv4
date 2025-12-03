@@ -6,20 +6,24 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Try to resolve a path with common extensions
 function resolveWithExtensions(basePath: string): string {
-  const extensions = [".ts", ".tsx", ".js", ".jsx", ""];
+  const extensions = [".ts", ".tsx", ".js", ".jsx"];
+
+  // First try with extensions (file imports)
   for (const ext of extensions) {
     const fullPath = basePath + ext;
     if (existsSync(fullPath)) {
       return fullPath;
     }
   }
-  // Also try index files
+
+  // Then try index files (directory imports)
   for (const ext of extensions) {
     const indexPath = resolve(basePath, `index${ext}`);
     if (existsSync(indexPath)) {
       return indexPath;
     }
   }
+
   return basePath;
 }
 

@@ -64,16 +64,30 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     tinaConfigPlugin(),
     react({
-      // Disable React Compiler in dev mode to avoid preamble detection issues
-      babel:
-        mode === "production"
-          ? {
-              plugins: [["babel-plugin-react-compiler", { target: "19" }]],
-            }
-          : undefined,
+      babel: {
+        // Increase compact threshold to avoid "deoptimised styling" warning
+        // for large files like @tinacms/ui (>500KB)
+        compact: false,
+        // Only enable React Compiler in production
+        plugins:
+          mode === "production"
+            ? [["babel-plugin-react-compiler", { target: "19" }]]
+            : [],
+      },
     }),
     tailwindcss(),
   ],
+  // Environment variables - these can be set by CLI
+  // TINA_GRAPHQL_URL and TINA_API_URL are passed from CLI when starting dev server
+  define: {
+    // Make env vars available even if not prefixed with VITE_
+    "import.meta.env.TINA_GRAPHQL_URL": JSON.stringify(
+      process.env.TINA_GRAPHQL_URL || "http://localhost:4001/graphql",
+    ),
+    "import.meta.env.TINA_API_URL": JSON.stringify(
+      process.env.TINA_API_URL || "http://localhost:4001",
+    ),
+  },
   // Dev server configuration for hot reload
   // Note: When run via CLI, port is passed via --port flag
   server: {

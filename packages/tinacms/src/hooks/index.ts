@@ -3,12 +3,24 @@ import { useTinaStore } from "../store";
 // Note: useTinaVisual has been replaced by useTina from the React adapter
 // The new useTina hook is exported from ../adapters/react
 
+// Panel context for nested field navigation
+export { usePanelNavigation, PanelContextProvider } from "./usePanelContext";
+
 // Iframe connection hook for admin panel visual editing
 export { useIframeConnection } from "./useIframeConnection";
 export type {
   IframeConnectionOptions,
   IframeConnectionResult,
 } from "./useIframeConnection";
+
+// Search hook for document search
+export { useSearch } from "./useSearch";
+export type {
+  SearchResult,
+  SearchQueryResult,
+  UseSearchOptions,
+  UseSearchResult,
+} from "./useSearch";
 
 // Main hook to access the entire Tina store (for internal/advanced use)
 export const useTinaStore_ = () => useTinaStore();

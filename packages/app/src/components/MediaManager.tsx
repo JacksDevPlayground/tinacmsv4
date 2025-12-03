@@ -80,7 +80,22 @@ const FILE_TYPE_CONFIG: Record<
   },
 };
 
-function getFileTypeCategory(mimeType: string): string {
+// Image file extensions for fallback detection
+const IMAGE_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "gif",
+  "webp",
+  "avif",
+  "svg",
+  "ico",
+  "bmp",
+  "tiff",
+  "tif",
+]);
+
+function getFileTypeCategory(mimeType: string, filename?: string): string {
   if (mimeType === "folder" || mimeType === "directory") return "folder";
   if (mimeType.startsWith("image/")) return "image";
   if (mimeType.startsWith("video/")) return "video";
@@ -91,6 +106,13 @@ function getFileTypeCategory(mimeType: string): string {
     mimeType.includes("text")
   )
     return "document";
+
+  // Fallback: check file extension for images (handles cases where MIME type is generic)
+  if (filename) {
+    const ext = filename.split(".").pop()?.toLowerCase();
+    if (ext && IMAGE_EXTENSIONS.has(ext)) return "image";
+  }
+
   return "other";
 }
 
@@ -141,7 +163,7 @@ function MediaCard({
   onFolderClick,
 }: MediaCardProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const category = getFileTypeCategory(item.type);
+  const category = getFileTypeCategory(item.type, item.filename);
   const typeConfig = FILE_TYPE_CONFIG[category];
   const extension = getFileExtension(item.filename);
   const TypeIcon = typeConfig?.icon || File;
@@ -403,7 +425,8 @@ function ImagePreviewModal({
 }: ImagePreviewModalProps) {
   // Filter to only images for navigation
   const imageItems = useMemo(
-    () => items.filter((i) => getFileTypeCategory(i.type) === "image"),
+    () =>
+      items.filter((i) => getFileTypeCategory(i.type, i.filename) === "image"),
     [items],
   );
 
@@ -550,6 +573,14 @@ function ImagePreviewModal({
 // Drop Zone
 // =============================================================================
 
+// Supported file formats configuration
+const SUPPORTED_FORMATS = {
+  images: ["JPG", "PNG", "GIF", "WebP", "AVIF", "SVG", "ICO"],
+  videos: ["MP4", "WebM", "MOV"],
+  audio: ["MP3", "WAV", "OGG"],
+  documents: ["PDF", "DOC", "DOCX", "TXT"],
+};
+
 interface DropZoneProps {
   onFilesDropped: (files: File[]) => void;
   isDragging: boolean;
@@ -571,7 +602,7 @@ function DropZone({ onFilesDropped, isDragging }: DropZoneProps) {
         ref={inputRef}
         type="file"
         multiple
-        accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
         onChange={(e) => {
           const files = Array.from(e.target.files || []);
           if (files.length > 0) onFilesDropped(files);
@@ -585,9 +616,17 @@ function DropZone({ onFilesDropped, isDragging }: DropZoneProps) {
       <p className="text-sm font-semibold text-gray-700 mb-1">
         {isDragging ? "Drop files here" : "Drop files here or click to upload"}
       </p>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-500 mb-3">
         Supports images, videos, audio, and documents
       </p>
+      {/* Allowed formats */}
+      <div className="text-[10px] text-gray-400 text-center max-w-md">
+        <span className="font-semibold">Allowed:</span>{" "}
+        {SUPPORTED_FORMATS.images.join(", ")},{" "}
+        {SUPPORTED_FORMATS.videos.join(", ")},{" "}
+        {SUPPORTED_FORMATS.audio.join(", ")},{" "}
+        {SUPPORTED_FORMATS.documents.join(", ")}
+      </div>
     </div>
   );
 }
@@ -795,13 +834,13 @@ export function MediaManager({
 
       for (const file of files) {
         try {
-          const uploadedFile = await mediaPlugin.upload(file);
+          const uploadedFile = await mediaPlugin.upload(file, currentPath);
           const mediaItem: MediaItem = {
             id: uploadedFile.id,
             filename: uploadedFile.filename,
             type: file.type || "application/octet-stream",
             src: uploadedFile.src,
-            directory: "/",
+            directory: currentPath,
             createdAt: new Date(),
             size: uploadedFile.size || file.size,
           };
@@ -813,7 +852,7 @@ export function MediaManager({
 
       setIsUploading(false);
     },
-    [mediaPlugin, addMediaItem],
+    [mediaPlugin, addMediaItem, currentPath],
   );
 
   // Handle delete via media plugin
@@ -947,14 +986,14 @@ export function MediaManager({
     // Type filter
     if (filterType !== "all") {
       result = result.filter(
-        (item) => getFileTypeCategory(item.type) === filterType,
+        (item) => getFileTypeCategory(item.type, item.filename) === filterType,
       );
     }
 
     // Sort - always keep folders first, then apply the selected sort
     result.sort((a, b) => {
-      const aIsFolder = getFileTypeCategory(a.type) === "folder";
-      const bIsFolder = getFileTypeCategory(b.type) === "folder";
+      const aIsFolder = getFileTypeCategory(a.type, a.filename) === "folder";
+      const bIsFolder = getFileTypeCategory(b.type, b.filename) === "folder";
 
       // Folders always come first
       if (aIsFolder && !bIsFolder) return -1;
@@ -1217,7 +1256,7 @@ export function MediaManager({
               <input
                 type="file"
                 multiple
-                accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
                 onChange={(e) => {
                   const files = Array.from(e.target.files || []);
                   if (files.length > 0) handleFilesDropped(files);
@@ -1309,7 +1348,7 @@ export function MediaManager({
                     onCopyLink={() => handleCopyLink(item)}
                     onPreview={() => setPreviewItem(item)}
                     onFolderClick={
-                      getFileTypeCategory(item.type) === "folder"
+                      getFileTypeCategory(item.type, item.filename) === "folder"
                         ? () => handleNavigateToFolder(item.filename)
                         : undefined
                     }
@@ -1329,7 +1368,7 @@ export function MediaManager({
                     onCopyLink={() => handleCopyLink(item)}
                     onPreview={() => setPreviewItem(item)}
                     onFolderClick={
-                      getFileTypeCategory(item.type) === "folder"
+                      getFileTypeCategory(item.type, item.filename) === "folder"
                         ? () => handleNavigateToFolder(item.filename)
                         : undefined
                     }

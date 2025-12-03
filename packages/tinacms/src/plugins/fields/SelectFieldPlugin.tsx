@@ -21,13 +21,18 @@ export const SelectFieldPlugin = defineFieldPlugin<string>({
       typeof opt === "string" ? { label: opt, value: opt } : opt,
     );
 
+    // Check if label should be hidden (explicitly set to undefined in array context)
+    const showLabel = field.label !== undefined;
+
     return (
       <div style={styles.fieldWrapper}>
-        <label style={styles.label}>
-          {field.label || field.name}
-          {field.required && <span style={styles.required}>*</span>}
-        </label>
-        {field.description && (
+        {showLabel && (
+          <label style={styles.label}>
+            {field.label || field.name}
+            {field.required && <span style={styles.required}>*</span>}
+          </label>
+        )}
+        {showLabel && field.description && (
           <p style={styles.description}>{field.description}</p>
         )}
         <div style={styles.selectWrapper}>
@@ -47,7 +52,7 @@ export const SelectFieldPlugin = defineFieldPlugin<string>({
             }}
           >
             <option value="" disabled>
-              Select {(field.label || field.name).toLowerCase()}...
+              Select {(field.label || field.name || "option").toLowerCase()}...
             </option>
             {normalizedOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -102,7 +107,9 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 40px 12px 16px",
     fontSize: "14px",
     fontFamily: "inherit",
-    border: "2px solid #d4d4d4",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: "#d4d4d4",
     borderRadius: "4px",
     backgroundColor: "#ffffff",
     color: "#0a0a0a",

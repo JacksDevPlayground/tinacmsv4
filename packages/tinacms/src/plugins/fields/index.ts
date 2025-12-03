@@ -5,3 +5,6 @@ export { DatetimeFieldPlugin } from "./DatetimeFieldPlugin";
 export { SelectFieldPlugin } from "./SelectFieldPlugin";
 export { TextareaFieldPlugin } from "./TextareaFieldPlugin";
 export { ArrayFieldPlugin } from "./ArrayFieldPlugin";
+export { ImageFieldPlugin } from "./ImageFieldPlugin";
+export { ObjectFieldPlugin } from "./ObjectFieldPlugin";
+export { ReferenceFieldPlugin } from "./ReferenceFieldPlugin";

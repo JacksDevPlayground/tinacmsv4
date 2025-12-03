@@ -11,6 +11,7 @@ import {
   type CommandContext,
 } from "@stricli/core";
 import { dev } from "./commands/dev";
+import { generate } from "./commands/generate";
 import { logger } from "./utils/logger";
 
 const VERSION = "0.0.1";
@@ -110,6 +111,69 @@ const buildCmd = buildCommand({
 });
 
 // =============================================================================
+// Generate Command
+// =============================================================================
+
+interface GenerateFlags {
+  config?: string;
+  output?: string;
+  host: string;
+  port: number;
+}
+
+const generateCommand = buildCommand({
+  docs: {
+    brief: "Generate TinaCMS client, types, and GraphQL queries",
+  },
+  parameters: {
+    flags: {
+      config: {
+        kind: "parsed",
+        brief:
+          "Path to tina config file (auto-detects tina/config.{ts,tsx,js,jsx})",
+        parse: String,
+        optional: true,
+      },
+      output: {
+        kind: "parsed",
+        brief:
+          "Output directory for generated files (default: tina/__generated__)",
+        parse: String,
+        optional: true,
+      },
+      host: {
+        kind: "parsed",
+        brief: "Host for the GraphQL API URL in generated client",
+        parse: String,
+        default: "localhost",
+      },
+      port: {
+        kind: "parsed",
+        brief: "Port for the GraphQL API URL in generated client",
+        parse: numberParser,
+        default: "4001",
+      },
+    },
+    aliases: {
+      o: "output",
+    },
+  },
+  async func(this: CommandContext, flags: GenerateFlags) {
+    try {
+      await generate({
+        configPath: flags.config,
+        outputDir: flags.output,
+        host: flags.host,
+        port: flags.port,
+      });
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  },
+});
+
+// =============================================================================
 // Init Command (placeholder)
 // =============================================================================
 
@@ -178,6 +242,7 @@ const routes = buildRouteMap({
   routes: {
     dev: devCommand,
     build: buildCmd,
+    generate: generateCommand,
     init: initCommand,
     audit: auditCommand,
   },

@@ -13,6 +13,15 @@ export { Label, type LabelProps } from "./components/label";
 export { Badge, badgeVariants, type BadgeProps } from "./components/badge";
 export { Textarea, type TextareaProps } from "./components/textarea";
 export {
+  Breadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  BreadcrumbEllipsis,
+} from "./components/breadcrumb";
+export {
   Select,
   SelectContent,
   SelectGroup,

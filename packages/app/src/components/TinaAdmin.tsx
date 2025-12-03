@@ -25,8 +25,9 @@ import { VisualEditorPreview } from "./VisualEditorPreview";
 import { useQuery } from "@tanstack/react-query";
 import { request, gql } from "graphql-request";
 
-// Temporary hardcoded API URL - in production this would come from config
-const API_URL = "http://localhost:4001/graphql";
+// API URL from Vite env (set by CLI) or fallback
+const API_URL =
+  import.meta.env.TINA_GRAPHQL_URL || "http://localhost:4001/graphql";
 
 interface TinaAdminProps {
   clientId: string;
@@ -347,11 +348,8 @@ function CollectionsSidebar({
             {!isCollapsed && (
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Content
+                  Collections
                 </h3>
-                <button className="w-5 h-5 flex items-center justify-center text-gray-400 hover:text-orange-500">
-                  <Plus className="w-3 h-3" />
-                </button>
               </div>
             )}
             <div className="space-y-1">
@@ -470,6 +468,9 @@ function Breadcrumbs() {
   const selectedDocument = useTinaStore(
     (state: TinaStore) => state.selectedDocument,
   );
+  const selectedFolder = useTinaStore(
+    (state: TinaStore) => state.selectedFolder,
+  );
   const activeView = useTinaStore((state: TinaStore) => state.activeView);
   const selectCollection = useTinaStore(
     (state: TinaStore) => state.selectCollection,
@@ -477,8 +478,10 @@ function Breadcrumbs() {
   const selectDocument = useTinaStore(
     (state: TinaStore) => state.selectDocument,
   );
+  const selectFolder = useTinaStore((state: TinaStore) => state.selectFolder);
 
-  const crumbs: { label: string; onClick?: () => void }[] = [];
+  const crumbs: { label: string; onClick?: () => void; isFolder?: boolean }[] =
+    [];
 
   if (activeView === "media") {
     crumbs.push({ label: "Media" });
@@ -494,13 +497,51 @@ function Breadcrumbs() {
     if (selectedCollection) {
       crumbs.push({
         label: selectedCollection,
-        onClick: selectedDocument ? () => selectDocument(null) : undefined,
+        onClick:
+          selectedDocument || selectedFolder
+            ? () => {
+                selectFolder(null);
+                selectDocument(null);
+              }
+            : undefined,
       });
     }
 
+    // If viewing a folder (no document selected), show folder path
+    if (selectedFolder && !selectedDocument) {
+      const folderSegments = selectedFolder.split("/");
+      folderSegments.forEach((folder, index) => {
+        const folderPath = folderSegments.slice(0, index + 1).join("/");
+        const isLastFolder = index === folderSegments.length - 1;
+        crumbs.push({
+          label: folder,
+          isFolder: true,
+          onClick: isLastFolder ? undefined : () => selectFolder(folderPath),
+        });
+      });
+    }
+
+    // If viewing a document, show the full path with clickable folders
     if (selectedDocument) {
+      const pathSegments = selectedDocument.split("/");
+      const filename = pathSegments.pop() || selectedDocument;
+
+      // Add folder segments (all but the last one which is the filename)
+      pathSegments.forEach((folder, index) => {
+        const folderPath = pathSegments.slice(0, index + 1).join("/");
+        crumbs.push({
+          label: folder,
+          isFolder: true,
+          onClick: () => {
+            selectDocument(null);
+            selectFolder(folderPath);
+          },
+        });
+      });
+
+      // Add the filename as the final crumb
       crumbs.push({
-        label: selectedDocument.split("/").pop() || selectedDocument,
+        label: filename,
       });
     }
   }
@@ -513,12 +554,22 @@ function Breadcrumbs() {
           {crumb.onClick ? (
             <button
               onClick={crumb.onClick}
-              className="text-gray-500 hover:text-gray-900 transition-colors"
+              className={`transition-colors ${
+                crumb.isFolder
+                  ? "text-amber-600 hover:text-amber-800 flex items-center gap-1"
+                  : "text-gray-500 hover:text-gray-900"
+              }`}
             >
+              {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
               {crumb.label}
             </button>
           ) : (
-            <span className="text-gray-900 font-medium">{crumb.label}</span>
+            <span
+              className={`font-medium ${crumb.isFolder ? "text-amber-700 flex items-center gap-1" : "text-gray-900"}`}
+            >
+              {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
+              {crumb.label}
+            </span>
           )}
         </div>
       ))}
@@ -552,9 +603,14 @@ function TinaAdminContent() {
   const minWidth = 320;
   const maxWidth = 800;
 
-  // Get preview URL from config or default to localhost:3000
+  // Get preview URL from config or detect from current location
   const config = (window as any).__TINA_CONFIG__;
-  const previewUrl = config?.previewUrl || "http://localhost:3000";
+  // If we're at /admin, the preview is the root of the same origin
+  const defaultPreviewUrl =
+    typeof window !== "undefined"
+      ? `${window.location.protocol}//${window.location.host}`
+      : "http://localhost:3000";
+  const previewUrl = config?.previewUrl || defaultPreviewUrl;
 
   // Fetch collections for visual editor
   const { data: collectionsData } = useQuery({
@@ -750,13 +806,13 @@ function TinaAdminContent() {
           <div
             ref={resizeRef}
             onMouseDown={handleMouseDown}
-            className={`absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-[#EC4815] transition-colors ${
-              isResizing ? "bg-[#EC4815]" : "bg-transparent"
+            className={`absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-orange-300 transition-colors ${
+              isResizing ? "bg-orange-400" : "bg-transparent"
             }`}
           >
             <div
               className={`absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 w-4 h-8 flex items-center justify-center rounded bg-gray-200 border border-gray-300 opacity-0 group-hover:opacity-100 transition-opacity ${
-                isResizing ? "opacity-100 bg-[#EC4815] border-[#EC4815]" : ""
+                isResizing ? "opacity-100 bg-orange-400 border-orange-400" : ""
               }`}
             >
               <GripVertical

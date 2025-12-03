@@ -10,6 +10,7 @@ export interface UISlice {
   activeView: ActiveView;
   selectedCollection: string | null;
   selectedDocument: string | null;
+  selectedFolder: string | null;
   focusedField: string | null;
   // Actions
   toggleSidebar: () => void;
@@ -20,6 +21,7 @@ export interface UISlice {
   setActiveView: (view: ActiveView) => void;
   selectCollection: (collection: string | null) => void;
   selectDocument: (document: string | null) => void;
+  selectFolder: (folder: string | null) => void;
   focusField: (fieldPath: string | null) => void;
 }
 
@@ -31,6 +33,7 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
   activeView: "collections",
   selectedCollection: null,
   selectedDocument: null,
+  selectedFolder: null,
   focusedField: null,
 
   // Actions
@@ -47,10 +50,17 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
   setActiveView: (view: ActiveView) => set({ activeView: view }),
 
   selectCollection: (collection: string | null) =>
-    set({ selectedCollection: collection, selectedDocument: null }),
+    set({
+      selectedCollection: collection,
+      selectedDocument: null,
+      selectedFolder: null,
+    }),
 
   selectDocument: (document: string | null) =>
     set({ selectedDocument: document }),
+
+  selectFolder: (folder: string | null) =>
+    set({ selectedFolder: folder, selectedDocument: null }),
 
   focusField: (fieldPath: string | null) => set({ focusedField: fieldPath }),
 });

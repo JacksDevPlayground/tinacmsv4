@@ -20,13 +20,40 @@ import type {
 // =============================================================================
 
 type OmitType<T> = Omit<T, "type">;
+
+/**
+ * Base options available on all fields
+ */
+interface BaseFieldOptions {
+  name: string;
+  label?: string;
+  description?: string;
+  required?: boolean;
+  /** Custom field plugin component name */
+  component?: string;
+  /**
+   * Whether this field is searchable (default: true)
+   * Set to false to exclude from search index
+   */
+  searchable?: boolean;
+  /**
+   * Search boost multiplier (default: 1)
+   * Higher values make matches in this field rank higher
+   */
+  searchBoost?: number;
+}
+
 type FieldOptions<T extends BaseField> = Omit<
   OmitType<T>,
-  "name" | "required"
-> & {
-  name: string;
-  required?: boolean;
-};
+  | "name"
+  | "required"
+  | "searchable"
+  | "searchBoost"
+  | "label"
+  | "description"
+  | "component"
+> &
+  BaseFieldOptions;
 
 // =============================================================================
 // String Field Options

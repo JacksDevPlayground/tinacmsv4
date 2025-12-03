@@ -7,9 +7,23 @@ import { createMediaSlice, type MediaSlice } from "./media";
 import { createUISlice, type UISlice } from "./ui";
 import { createDraftSlice, type DraftSlice, type Revision } from "./draft";
 import { createBranchSlice, type BranchSlice } from "./branch";
+import {
+  createDocumentsSlice,
+  type DocumentsSlice,
+  type DocumentInfo,
+  type CollectionDocuments,
+} from "./documents";
+import {
+  createNavigationSlice,
+  type NavigationSlice,
+  type NavigationSegment,
+  type PanelState,
+} from "./navigation";
 
 // Re-export types
 export type { Revision } from "./draft";
+export type { DocumentInfo, CollectionDocuments } from "./documents";
+export type { NavigationSegment, PanelState } from "./navigation";
 
 // Plugins slice
 export interface PluginsSlice {
@@ -29,6 +43,8 @@ export type TinaStore = AuthSlice &
   UISlice &
   DraftSlice &
   BranchSlice &
+  DocumentsSlice &
+  NavigationSlice &
   PluginsSlice;
 
 // State to persist (auth, UI preferences, draft revisions, and branch settings)
@@ -68,6 +84,12 @@ export const useTinaStore = create<TinaStore>()(
 
         // Branch slice (git branch management)
         ...createBranchSlice(set, get, api),
+
+        // Documents slice (collection documents cache)
+        ...createDocumentsSlice(set, get, api),
+
+        // Navigation slice (form navigation path)
+        ...createNavigationSlice(set, get, api),
 
         // Plugins slice
         fieldPlugins: {},

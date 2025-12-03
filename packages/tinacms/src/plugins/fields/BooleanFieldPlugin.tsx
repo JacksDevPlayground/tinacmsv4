@@ -11,6 +11,9 @@ export const BooleanFieldPlugin = defineFieldPlugin<boolean>({
     const isChecked = Boolean(value);
     const [isFocused, setIsFocused] = useState(false);
 
+    // Check if label should be hidden (explicitly set to undefined in array context)
+    const showLabel = field.label !== undefined;
+
     return (
       <div style={styles.fieldWrapper}>
         <div style={styles.toggleRow}>
@@ -27,21 +30,25 @@ export const BooleanFieldPlugin = defineFieldPlugin<boolean>({
               ...(isChecked ? styles.toggleOn : styles.toggleOff),
               ...(isFocused ? styles.toggleFocus : {}),
               ...(disabled ? styles.toggleDisabled : {}),
+              ...(error ? styles.toggleError : {}),
             }}
           >
             <span
               style={{
                 ...styles.toggleHandle,
+                ...(isChecked ? styles.toggleHandleOn : {}),
                 transform: isChecked ? "translateX(16px)" : "translateX(0)",
               }}
             />
           </button>
-          <label style={styles.label}>
-            {field.label || field.name}
-            {field.required && <span style={styles.required}>*</span>}
-          </label>
+          {showLabel && (
+            <label style={styles.label}>
+              {field.label || field.name}
+              {field.required && <span style={styles.required}>*</span>}
+            </label>
+          )}
         </div>
-        {field.description && (
+        {showLabel && field.description && (
           <p style={styles.description}>{field.description}</p>
         )}
         {error && <p style={styles.error}>{error}</p>}
@@ -68,7 +75,9 @@ const styles: Record<string, React.CSSProperties> = {
     width: "40px",
     height: "24px",
     padding: 0,
-    border: "2px solid #0a0a0a",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: "#0a0a0a",
     borderRadius: 0,
     cursor: "pointer",
     outline: "none",
@@ -90,6 +99,10 @@ const styles: Record<string, React.CSSProperties> = {
     borderColor: "#3b82f6",
     boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
   },
+  toggleError: {
+    borderColor: "#dc2626",
+    boxShadow: "0 0 0 3px rgba(220, 38, 38, 0.2)",
+  },
   toggleHandle: {
     position: "absolute",
     top: "2px",
@@ -98,6 +111,9 @@ const styles: Record<string, React.CSSProperties> = {
     height: "16px",
     backgroundColor: "#0a0a0a",
     transition: "transform 0.1s ease, background-color 0.1s ease",
+  },
+  toggleHandleOn: {
+    backgroundColor: "#ffffff",
   },
   label: {
     fontSize: "10px",

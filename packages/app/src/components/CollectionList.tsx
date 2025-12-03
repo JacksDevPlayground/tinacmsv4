@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTinaStore, type TinaStore } from "tinacms";
 import {
@@ -11,6 +11,8 @@ import {
   X,
   Maximize2,
   Minimize2,
+  Loader2,
+  Circle,
 } from "lucide-react";
 import { request, gql } from "graphql-request";
 
@@ -20,7 +22,31 @@ interface CollectionListProps {
   onToggleFullscreen?: () => void;
 }
 
-const API_URL = "http://localhost:4001/graphql";
+// API URLs from Vite env (set by CLI) or fallback
+const API_URL =
+  import.meta.env.TINA_GRAPHQL_URL || "http://localhost:4001/graphql";
+const SEARCH_API_URL = import.meta.env.TINA_API_URL
+  ? `${import.meta.env.TINA_API_URL}/api/search`
+  : "http://localhost:4001/api/search";
+
+// Search result from the API
+interface SearchResultItem {
+  _id: string;
+  _collection: string;
+  _relativePath: string;
+  _filename: string;
+  _title?: string;
+  _score: number;
+  _matchedFields?: string[];
+  _snippet?: string;
+}
+
+interface SearchQueryResult {
+  results: SearchResultItem[];
+  total: number;
+  nextCursor: string | null;
+  prevCursor: string | null;
+}
 
 interface DocumentNode {
   id: string;
@@ -59,13 +85,121 @@ export function CollectionList({
   const selectDocument = useTinaStore(
     (state: TinaStore) => state.selectDocument,
   );
+  const selectedFolder = useTinaStore(
+    (state: TinaStore) => state.selectedFolder,
+  );
+  const selectFolder = useTinaStore((state: TinaStore) => state.selectFolder);
 
-  const [currentFolder, setCurrentFolder] = useState<string | null>(null);
+  // Access revisions to show unsaved changes indicator
+  const revisions = useTinaStore((state: TinaStore) => state.revisions);
+
+  // Helper to check if a document has unsaved revisions
+  const hasUnsavedChanges = useCallback(
+    (relativePath: string): boolean => {
+      if (!collection) return false;
+      const formId = `${collection}:${relativePath}`;
+      const docRevisions = revisions[formId];
+      return docRevisions !== undefined && docRevisions.length > 0;
+    },
+    [collection, revisions],
+  );
+
+  // Use global folder state
+  const currentFolder = selectedFolder;
+  const setCurrentFolder = selectFolder;
+
   const [showCreateDocument, setShowCreateDocument] = useState(false);
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [newDocumentName, setNewDocumentName] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Search state for API-based recursive search
+  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [isSearching, setIsSearching] = useState(false);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Execute search against the API (recursive across all documents in collection)
+  const executeSearch = useCallback(
+    async (query: string) => {
+      if (!query.trim() || !collection) {
+        setSearchResults([]);
+        setSearchTotal(0);
+        return;
+      }
+
+      // Cancel any in-flight request
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      abortControllerRef.current = new AbortController();
+
+      setIsSearching(true);
+
+      try {
+        const params = new URLSearchParams();
+        params.set("q", query);
+        params.set("collections", collection);
+        params.set("limit", "50");
+
+        const response = await fetch(`${SEARCH_API_URL}?${params}`, {
+          signal: abortControllerRef.current.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Search failed: ${response.statusText}`);
+        }
+
+        const data: SearchQueryResult = await response.json();
+        setSearchResults(data.results);
+        setSearchTotal(data.total);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return; // Request was cancelled
+        }
+        console.error("Search failed:", err);
+        setSearchResults([]);
+        setSearchTotal(0);
+      } finally {
+        setIsSearching(false);
+      }
+    },
+    [collection],
+  );
+
+  // Debounced search effect
+  useEffect(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+    }
+
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      setSearchTotal(0);
+      return;
+    }
+
+    searchTimerRef.current = setTimeout(() => {
+      executeSearch(searchQuery);
+    }, 300);
+
+    return () => {
+      if (searchTimerRef.current) {
+        clearTimeout(searchTimerRef.current);
+      }
+    };
+  }, [searchQuery, executeSearch]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   const { data: collections } = useQuery({
     queryKey: ["collections"],
@@ -158,6 +292,39 @@ export function CollectionList({
     },
     enabled: !!collection,
   });
+
+  // When searching: use API search results (recursive across all documents)
+  // When not searching: show current folder's documents
+  const isSearchActive = searchQuery.trim().length > 0;
+
+  // Convert search results to document nodes for display
+  const searchResultsAsDocuments = useMemo(() => {
+    return searchResults.map((result) => ({
+      node: {
+        id: result._id,
+        filename: result._filename,
+        basename: result._filename.replace(/\.(md|mdx)$/, ""),
+        relativePath: result._relativePath,
+        extension: result._filename.split(".").pop() || "md",
+        isFolder: false, // Search results are always documents
+        title: result._title || null,
+        // Extra search result info
+        _score: result._score,
+        _snippet: result._snippet,
+        _matchedFields: result._matchedFields,
+      },
+    }));
+  }, [searchResults]);
+
+  // Filtered documents: use search results when searching, folder contents otherwise
+  const filteredDocuments = useMemo(() => {
+    if (isSearchActive) {
+      // Return search results from API (recursive across entire collection)
+      return searchResultsAsDocuments;
+    }
+    // Return folder contents (not filtered)
+    return documentsData?.edges || [];
+  }, [isSearchActive, searchResultsAsDocuments, documentsData?.edges]);
 
   const createDocumentMutation = useMutation({
     mutationFn: async ({ name, data }: { name: string; data: object }) => {
@@ -425,21 +592,45 @@ export function CollectionList({
       {/* Search Bar */}
       <div className="px-6 py-3 border-b border-gray-100">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          {isSearching ? (
+            <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 animate-spin" />
+          ) : (
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          )}
           <input
             type="text"
-            placeholder="Search documents..."
+            placeholder="Search all documents..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all"
           />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-        {documentsData && (
-          <p className="text-xs text-gray-500 mt-2">
-            {documentsData.totalCount}{" "}
-            {documentsData.totalCount === 1 ? "item" : "items"}
-          </p>
-        )}
+        <p className="text-xs text-gray-500 mt-2">
+          {isSearchActive ? (
+            isSearching ? (
+              "Searching..."
+            ) : (
+              <>
+                {searchTotal} result{searchTotal !== 1 ? "s" : ""} across all
+                documents
+              </>
+            )
+          ) : documentsData ? (
+            <>
+              {documentsData.totalCount}{" "}
+              {documentsData.totalCount === 1 ? "item" : "items"} in{" "}
+              {currentFolder || "root"}
+            </>
+          ) : null}
+        </p>
       </div>
 
       {/* Document List */}
@@ -450,46 +641,93 @@ export function CollectionList({
               Loading...
             </div>
           </div>
-        ) : documentsData?.edges.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <FileText className="w-12 h-12 text-gray-300 mb-4" />
-            <h2 className="text-lg font-medium text-gray-900 mb-1">
-              No documents yet
-            </h2>
-            <p className="text-sm text-gray-500 mb-4">
-              Create your first document or folder
-            </p>
-            <button
-              onClick={() => setShowCreateDocument(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-lg transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              New Document
-            </button>
-          </div>
+        ) : filteredDocuments.length === 0 ? (
+          searchQuery.trim() ? (
+            // No results from search
+            <div className="flex flex-col items-center justify-center py-16">
+              <Search className="w-12 h-12 text-gray-300 mb-4" />
+              <h2 className="text-lg font-medium text-gray-900 mb-1">
+                No results found
+              </h2>
+              <p className="text-sm text-gray-500 mb-4">
+                No documents match "{searchQuery}"
+              </p>
+              <button
+                onClick={() => setSearchQuery("")}
+                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 text-sm font-medium rounded-lg border border-gray-200 hover:border-gray-300 transition-colors"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            // Empty collection
+            <div className="flex flex-col items-center justify-center py-16">
+              <FileText className="w-12 h-12 text-gray-300 mb-4" />
+              <h2 className="text-lg font-medium text-gray-900 mb-1">
+                No documents yet
+              </h2>
+              <p className="text-sm text-gray-500 mb-4">
+                Create your first document or folder
+              </p>
+              <button
+                onClick={() => setShowCreateDocument(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-lg transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                New Document
+              </button>
+            </div>
+          )
         ) : (
           <div className="flex flex-col gap-1">
-            {documentsData?.edges.map((edge) => (
+            {filteredDocuments.map((edge) => (
               <button
                 key={edge.node.id}
                 onClick={() => handleItemClick(edge.node)}
-                className="flex items-center gap-3 px-4 py-3 text-left rounded-lg hover:bg-gray-50 transition-colors"
+                className="flex items-center gap-3 px-4 py-3 text-left rounded-lg hover:bg-gray-50 transition-colors group"
               >
-                <div className="flex items-center justify-center w-9 h-9 bg-gray-100 rounded-lg">
+                <div className="relative flex items-center justify-center w-9 h-9 bg-gray-100 rounded-lg group-hover:bg-orange-50">
                   {edge.node.isFolder ? (
                     <Folder className="w-5 h-5 text-gray-500" />
                   ) : (
-                    <FileText className="w-5 h-5 text-gray-500" />
+                    <FileText className="w-5 h-5 text-gray-500 group-hover:text-orange-500" />
                   )}
+                  {/* Unsaved changes indicator */}
+                  {!edge.node.isFolder &&
+                    hasUnsavedChanges(edge.node.relativePath) && (
+                      <Circle
+                        className="absolute -top-1 -right-1 w-3 h-3 text-yellow-500 fill-yellow-500"
+                        strokeWidth={0}
+                      />
+                    )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {edge.node.title || edge.node.basename}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-gray-900 truncate">
+                      {edge.node.title || edge.node.basename}
+                    </p>
+                    {/* Unsaved changes badge */}
+                    {!edge.node.isFolder &&
+                      hasUnsavedChanges(edge.node.relativePath) && (
+                        <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-yellow-100 text-yellow-700 rounded">
+                          Unsaved
+                        </span>
+                      )}
+                  </div>
                   <p className="text-xs text-gray-500 font-mono truncate">
-                    {edge.node.isFolder ? "folder" : edge.node.filename}
+                    {edge.node.isFolder
+                      ? "folder"
+                      : isSearchActive
+                        ? edge.node.relativePath
+                        : edge.node.filename}
                   </p>
                 </div>
+                {/* Show search score indicator */}
+                {isSearchActive && (edge.node as any)._score !== undefined && (
+                  <div className="flex items-center gap-1 px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded-full">
+                    {Math.round((edge.node as any)._score * 100)}% match
+                  </div>
+                )}
               </button>
             ))}
           </div>
