@@ -20,34 +20,34 @@
  * ```
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import type { ReactNode, ReactElement } from "react";
 import {
-  defineFrameworkAdapter,
+  type FrameworkAdapter,
   TINA_PROTOCOL_VERSION,
-  createMessageBase,
-  isTinaMessage,
+  type TinaAckMessage,
+  type TinaBranchSwitchMessage,
+  type TinaBranchSwitchedMessage,
+  type TinaConnectionInfo,
+  type TinaConnectionState,
+  type TinaDocumentInfoMessage,
+  type TinaFieldSelectMessage,
+  type TinaFormChangeMessage,
+  type TinaMessage,
+  type TinaRouteChangeMessage,
+  type TinaStatusCode,
+  type TinaStatusMessage,
+  type TinaSynAckMessage,
+  type TinaSynMessage,
   type UseTinaProps,
   type UseTinaResult,
   type VisualEditingOptions,
   type VisualEditingResult,
-  type FrameworkAdapter,
-  type TinaConnectionState,
-  type TinaConnectionInfo,
-  type TinaSynMessage,
-  type TinaSynAckMessage,
-  type TinaAckMessage,
-  type TinaRouteChangeMessage,
-  type TinaDocumentInfoMessage,
-  type TinaFormChangeMessage,
-  type TinaFieldSelectMessage,
-  type TinaStatusMessage,
-  type TinaBranchSwitchMessage,
-  type TinaBranchSwitchedMessage,
-  type TinaStatusCode,
-  type TinaMessage,
-} from "@tinacms/core";
-import { useTinaStore, type TinaStore } from "../../store";
+  createMessageBase,
+  defineFrameworkAdapter,
+  isTinaMessage,
+} from '@tinacms/core'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { type TinaStore, useTinaStore } from '../../store'
 
 // ============================================================================
 // Connection State Management
@@ -55,35 +55,35 @@ import { useTinaStore, type TinaStore } from "../../store";
 
 /** Global connection state - shared across all useTina instances */
 let globalConnectionState: TinaConnectionInfo = {
-  state: "disconnected",
+  state: 'disconnected',
   sessionId: null,
   remoteOrigin: null,
   lastActivity: 0,
   retryCount: 0,
-};
+}
 
 /** Connection state listeners */
-const connectionListeners = new Set<(state: TinaConnectionInfo) => void>();
+const connectionListeners = new Set<(state: TinaConnectionInfo) => void>()
 
-function updateConnectionState(
-  updates: Partial<TinaConnectionInfo>,
-): TinaConnectionInfo {
-  globalConnectionState = { ...globalConnectionState, ...updates };
-  connectionListeners.forEach((listener) => listener(globalConnectionState));
-  return globalConnectionState;
+function updateConnectionState(updates: Partial<TinaConnectionInfo>): TinaConnectionInfo {
+  globalConnectionState = { ...globalConnectionState, ...updates }
+  for (const listener of connectionListeners) {
+    listener(globalConnectionState)
+  }
+  return globalConnectionState
 }
 
 function useConnectionState(): TinaConnectionInfo {
-  const [state, setState] = useState(globalConnectionState);
+  const [state, setState] = useState(globalConnectionState)
 
   useEffect(() => {
-    connectionListeners.add(setState);
+    connectionListeners.add(setState)
     return () => {
-      connectionListeners.delete(setState);
-    };
-  }, []);
+      connectionListeners.delete(setState)
+    }
+  }, [])
 
-  return state;
+  return state
 }
 
 // ============================================================================
@@ -92,14 +92,14 @@ function useConnectionState(): TinaConnectionInfo {
 
 /** Check if we're running inside an iframe */
 function isInIframe(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === 'undefined') return false
   try {
-    const inIframe = window.self !== window.top;
-    console.log("[TinaCMS] isInIframe check:", inIframe);
-    return inIframe;
+    const inIframe = window.self !== window.top
+    console.log('[TinaCMS] isInIframe check:', inIframe)
+    return inIframe
   } catch {
-    console.log("[TinaCMS] isInIframe check: true (blocked by same-origin)");
-    return true; // Blocked by same-origin policy = we're in iframe
+    console.log('[TinaCMS] isInIframe check: true (blocked by same-origin)')
+    return true // Blocked by same-origin policy = we're in iframe
   }
 }
 
@@ -109,18 +109,18 @@ const CONNECTION_CONFIG = {
   retryDelay: 1000, // ms
   synTimeout: 2000, // ms - time to wait for SYN-ACK
   heartbeatInterval: 30000, // ms
-};
+}
 
 /**
  * Send a message to the parent window (admin panel)
  */
 function sendToParent(message: TinaMessage): void {
-  if (typeof window === "undefined" || !isInIframe()) return;
+  if (typeof window === 'undefined' || !isInIframe()) return
 
   try {
-    window.parent.postMessage(message, "*");
+    window.parent.postMessage(message, '*')
   } catch (error) {
-    console.warn("[TinaCMS] Failed to send message to parent:", error);
+    console.warn('[TinaCMS] Failed to send message to parent:', error)
   }
 }
 
@@ -128,130 +128,127 @@ function sendToParent(message: TinaMessage): void {
  * Initiate connection handshake (SYN)
  */
 function initiateConnection(): void {
-  console.log("[TinaCMS] initiateConnection called", {
+  console.log('[TinaCMS] initiateConnection called', {
     isInIframe: isInIframe(),
     currentState: globalConnectionState.state,
-  });
+  })
 
   if (!isInIframe()) {
-    console.log("[TinaCMS] Not in iframe, skipping connection");
-    return;
+    console.log('[TinaCMS] Not in iframe, skipping connection')
+    return
   }
-  if (globalConnectionState.state === "connected") {
-    console.log("[TinaCMS] Already connected, skipping");
-    return;
+  if (globalConnectionState.state === 'connected') {
+    console.log('[TinaCMS] Already connected, skipping')
+    return
   }
-  if (globalConnectionState.state === "connecting") {
-    console.log("[TinaCMS] Already connecting, skipping");
-    return;
+  if (globalConnectionState.state === 'connecting') {
+    console.log('[TinaCMS] Already connecting, skipping')
+    return
   }
 
   updateConnectionState({
-    state: "connecting",
+    state: 'connecting',
     lastActivity: Date.now(),
-  });
+  })
 
   const synMessage: TinaSynMessage = {
-    ...createMessageBase("tina:syn"),
+    ...createMessageBase('tina:syn'),
     payload: {
       origin: window.location.origin,
       pathname: window.location.pathname,
-      framework: "react",
+      framework: 'react',
     },
-  };
+  }
 
-  console.log("[TinaCMS] Sending SYN message:", synMessage);
-  sendToParent(synMessage);
+  console.log('[TinaCMS] Sending SYN message:', synMessage)
+  sendToParent(synMessage)
 
   // Set timeout for SYN-ACK response
   setTimeout(() => {
-    if (globalConnectionState.state === "connecting") {
+    if (globalConnectionState.state === 'connecting') {
       if (globalConnectionState.retryCount < CONNECTION_CONFIG.maxRetries) {
         updateConnectionState({
           retryCount: globalConnectionState.retryCount + 1,
-          state: "disconnected",
-        });
+          state: 'disconnected',
+        })
         // Retry after delay
-        setTimeout(initiateConnection, CONNECTION_CONFIG.retryDelay);
+        setTimeout(initiateConnection, CONNECTION_CONFIG.retryDelay)
       } else {
-        updateConnectionState({ state: "error" });
-        console.warn("[TinaCMS] Connection failed after max retries");
+        updateConnectionState({ state: 'error' })
+        console.warn('[TinaCMS] Connection failed after max retries')
       }
     }
-  }, CONNECTION_CONFIG.synTimeout);
+  }, CONNECTION_CONFIG.synTimeout)
 }
 
 /**
  * Handle incoming SYN-ACK from admin panel
  */
 function handleSynAck(message: TinaSynAckMessage): void {
-  if (globalConnectionState.state !== "connecting") return;
+  if (globalConnectionState.state !== 'connecting') return
 
   updateConnectionState({
-    state: "confirming",
+    state: 'confirming',
     sessionId: message.payload.sessionId,
     remoteOrigin: message.payload.origin,
     lastActivity: Date.now(),
     // Store branch info from admin (v1.1.0)
     branch: message.payload.branch,
-  });
+  })
 
   // Send ACK to complete handshake
   const ackMessage: TinaAckMessage = {
-    ...createMessageBase("tina:ack"),
+    ...createMessageBase('tina:ack'),
     payload: {
       sessionId: message.payload.sessionId,
       connected: true,
     },
-  };
+  }
 
-  sendToParent(ackMessage);
+  sendToParent(ackMessage)
 
   // Mark as connected
   updateConnectionState({
-    state: "connected",
+    state: 'connected',
     lastActivity: Date.now(),
     retryCount: 0,
-  });
+  })
 
   console.log(
-    "[TinaCMS] Connected to admin panel",
-    message.payload.branch ? `(branch: ${message.payload.branch.current})` : "",
-  );
+    '[TinaCMS] Connected to admin panel',
+    message.payload.branch ? `(branch: ${message.payload.branch.current})` : '',
+  )
 }
 
 /**
  * Send route change notification to admin
  */
-function notifyRouteChange(
-  pathname: string,
-  searchParams: Record<string, string> = {},
-): void {
-  if (globalConnectionState.state !== "connected") return;
+function notifyRouteChange(pathname: string, searchParams: Record<string, string> = {}): void {
+  if (globalConnectionState.state !== 'connected') return
 
   const message: TinaRouteChangeMessage = {
-    ...createMessageBase("tina:route-change"),
+    ...createMessageBase('tina:route-change'),
     payload: {
       pathname,
       searchParams,
     },
-  };
+  }
 
-  sendToParent(message);
+  sendToParent(message)
 }
 
 /**
  * Send document info to admin (response to document request)
  */
-function sendDocumentInfo(info: TinaDocumentInfoMessage["payload"]): void {
-  if (globalConnectionState.state !== "connected") return;
+function sendDocumentInfo(info: TinaDocumentInfoMessage['payload']): void {
+  if (globalConnectionState.state !== 'connected') return
 
   const message: TinaDocumentInfoMessage = {
-    ...createMessageBase("tina:document-info"),
+    ...createMessageBase('tina:document-info'),
     payload: info,
-  };
+  }
 
-  sendToParent(message);
+  sendToParent(message)
 }
 
 /**
@@ -261,17 +258,17 @@ function sendFieldSelect(
   fieldPath: string,
   rect?: { top: number; left: number; width: number; height: number },
 ): void {
-  if (globalConnectionState.state !== "connected") return;
+  if (globalConnectionState.state !== 'connected') return
 
   const message: TinaFieldSelectMessage = {
-    ...createMessageBase("tina:field-select"),
+    ...createMessageBase('tina:field-select'),
     payload: {
       fieldPath,
       rect,
     },
-  };
+  }
 
-  sendToParent(message);
+  sendToParent(message)
 }
 
 /**
@@ -281,95 +278,91 @@ function sendFieldSelect(
 function sendStatus(
   status: TinaStatusCode,
   options?: {
-    isLoading?: boolean;
-    isError?: boolean;
-    error?: { message: string; code?: string; recoverable?: boolean };
-    document?: { collection: string; relativePath: string };
+    isLoading?: boolean
+    isError?: boolean
+    error?: { message: string; code?: string; recoverable?: boolean }
+    document?: { collection: string; relativePath: string }
   },
 ): void {
-  if (globalConnectionState.state !== "connected") return;
+  if (globalConnectionState.state !== 'connected') return
 
   const message: TinaStatusMessage = {
-    ...createMessageBase("tina:status"),
+    ...createMessageBase('tina:status'),
     payload: {
       status,
-      isLoading: options?.isLoading ?? status === "loading",
-      isError: options?.isError ?? status === "error",
+      isLoading: options?.isLoading ?? status === 'loading',
+      isError: options?.isError ?? status === 'error',
       error: options?.error,
       document: options?.document,
     },
-  };
+  }
 
-  sendToParent(message);
+  sendToParent(message)
 }
 
 /**
  * Send branch switched confirmation to admin (v1.1.0)
  */
-function sendBranchSwitched(
-  branch: string,
-  success: boolean,
-  error?: string,
-): void {
-  if (globalConnectionState.state !== "connected") return;
+function sendBranchSwitched(branch: string, success: boolean, error?: string): void {
+  if (globalConnectionState.state !== 'connected') return
 
   const message: TinaBranchSwitchedMessage = {
-    ...createMessageBase("tina:branch-switched"),
+    ...createMessageBase('tina:branch-switched'),
     payload: {
       branch,
       success,
       error,
     },
-  };
+  }
 
-  sendToParent(message);
+  sendToParent(message)
 }
 
 // ============================================================================
 // Message Handler Setup
 // ============================================================================
 
-let messageHandlerInitialized = false;
+let messageHandlerInitialized = false
 
 function initializeMessageHandler(): void {
-  if (messageHandlerInitialized) return;
-  if (typeof window === "undefined") return;
-  if (!isInIframe()) return;
+  if (messageHandlerInitialized) return
+  if (typeof window === 'undefined') return
+  if (!isInIframe()) return
 
-  messageHandlerInitialized = true;
+  messageHandlerInitialized = true
 
-  window.addEventListener("message", (event: MessageEvent) => {
-    if (!isTinaMessage(event.data)) return;
+  window.addEventListener('message', (event: MessageEvent) => {
+    if (!isTinaMessage(event.data)) return
 
-    const message = event.data as TinaMessage;
-    updateConnectionState({ lastActivity: Date.now() });
+    const message = event.data as TinaMessage
+    updateConnectionState({ lastActivity: Date.now() })
 
     switch (message.type) {
-      case "tina:syn-ack":
-        handleSynAck(message as TinaSynAckMessage);
-        break;
+      case 'tina:syn-ack':
+        handleSynAck(message as TinaSynAckMessage)
+        break
 
-      case "tina:form-change":
+      case 'tina:form-change':
         // Handled by individual useTina instances via their own listeners
-        break;
+        break
 
-      case "tina:field-focus":
-      case "tina:field-blur":
+      case 'tina:field-focus':
+      case 'tina:field-blur':
         // Handled by useVisualEditing
-        break;
+        break
 
-      case "tina:document-request":
+      case 'tina:document-request':
         // This will be handled by the useTina hook that knows the current document
-        break;
+        break
 
       default:
         // Unknown message type
-        break;
+        break
     }
-  });
+  })
 
   // Initiate connection
-  initiateConnection();
+  initiateConnection()
 }
 
 // ============================================================================
@@ -385,157 +378,151 @@ function useTinaInternal<T extends object>({
   variables,
   data: initialData,
 }: UseTinaProps<T>): UseTinaResult<T> {
-  const [data, setData] = useState<T>(initialData);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isError, setIsError] = useState(false);
-  const [error, setError] = useState<
-    { message: string; code?: string } | undefined
-  >(undefined);
-  const editMode = useTinaStore((state: TinaStore) => state.editMode);
-  const connectionState = useConnectionState();
+  const [data, setData] = useState<T>(initialData)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isError, setIsError] = useState(false)
+  const [error, setError] = useState<{ message: string; code?: string } | undefined>(undefined)
+  const editMode = useTinaStore((state: TinaStore) => state.editMode)
+  const connectionState = useConnectionState()
 
   // Track if we have received live edits from admin - if so, don't reset on HMR
-  const hasLiveEditsRef = useRef(false);
+  const hasLiveEditsRef = useRef(false)
   // Track the document identity to detect actual document changes
-  const documentIdentityRef = useRef(JSON.stringify(variables));
+  const documentIdentityRef = useRef(JSON.stringify(variables))
 
   // Track current document info for responding to admin requests
   const documentInfoRef = useRef<{
-    query: string;
-    variables: Record<string, unknown>;
-  }>({ query, variables });
+    query: string
+    variables: Record<string, unknown>
+  }>({ query, variables })
 
   // Update ref when query/variables change
   useEffect(() => {
-    documentInfoRef.current = { query, variables };
-  }, [query, variables]);
+    documentInfoRef.current = { query, variables }
+  }, [query, variables])
 
   // Initialize message handler and connection (only in iframe)
   useEffect(() => {
-    initializeMessageHandler();
-  }, []);
+    initializeMessageHandler()
+  }, [])
 
   // Notify admin of route changes (on connection and on navigation)
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (connectionState.state !== "connected") return;
+    if (typeof window === 'undefined') return
+    if (connectionState.state !== 'connected') return
 
     // Send current route on connection
     const sendCurrentRoute = () => {
-      const searchParams: Record<string, string> = {};
+      const searchParams: Record<string, string> = {}
       new URLSearchParams(window.location.search).forEach((value, key) => {
-        searchParams[key] = value;
-      });
-      notifyRouteChange(window.location.pathname, searchParams);
-    };
+        searchParams[key] = value
+      })
+      notifyRouteChange(window.location.pathname, searchParams)
+    }
 
     // Send immediately on connection
-    sendCurrentRoute();
+    sendCurrentRoute()
 
     // Listen for navigation events (popstate for back/forward, and custom event for pushState)
     const handlePopState = () => {
-      sendCurrentRoute();
-    };
+      sendCurrentRoute()
+    }
 
     // Monkey-patch pushState/replaceState to detect SPA navigation
-    const originalPushState = history.pushState.bind(history);
-    const originalReplaceState = history.replaceState.bind(history);
+    const originalPushState = history.pushState.bind(history)
+    const originalReplaceState = history.replaceState.bind(history)
 
-    history.pushState = function (...args) {
-      originalPushState(...args);
-      sendCurrentRoute();
-    };
+    history.pushState = (...args) => {
+      originalPushState(...args)
+      sendCurrentRoute()
+    }
 
-    history.replaceState = function (...args) {
-      originalReplaceState(...args);
-      sendCurrentRoute();
-    };
+    history.replaceState = (...args) => {
+      originalReplaceState(...args)
+      sendCurrentRoute()
+    }
 
-    window.addEventListener("popstate", handlePopState);
+    window.addEventListener('popstate', handlePopState)
 
     return () => {
-      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener('popstate', handlePopState)
       // Restore original methods
-      history.pushState = originalPushState;
-      history.replaceState = originalReplaceState;
-    };
-  }, [connectionState.state]);
+      history.pushState = originalPushState
+      history.replaceState = originalReplaceState
+    }
+  }, [connectionState.state])
 
   // Sync data when initialData changes (SSR updates)
   // But DON'T reset if we have live edits and the document hasn't changed
   // This prevents HMR/Fast Refresh from wiping out live-edited data
   useEffect(() => {
-    const currentIdentity = JSON.stringify(variables);
-    const isDocumentChange = currentIdentity !== documentIdentityRef.current;
+    const currentIdentity = JSON.stringify(variables)
+    const isDocumentChange = currentIdentity !== documentIdentityRef.current
 
     if (isDocumentChange) {
       // Different document - reset everything
-      setData(initialData);
-      hasLiveEditsRef.current = false;
-      documentIdentityRef.current = currentIdentity;
-      setIsError(false);
-      setError(undefined);
+      setData(initialData)
+      hasLiveEditsRef.current = false
+      documentIdentityRef.current = currentIdentity
+      setIsError(false)
+      setError(undefined)
     } else if (!hasLiveEditsRef.current) {
       // Same document but no live edits yet - sync initial data
       // This handles the case where SSR data is updated
-      setData(initialData);
-      setIsError(false);
-      setError(undefined);
+      setData(initialData)
+      setIsError(false)
+      setError(undefined)
     }
     // If same document and has live edits, keep the live-edited data
-  }, [initialData, variables]);
+  }, [initialData, variables])
 
   // Listen for form changes and branch switches from admin panel
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!isInIframe()) return;
+    if (typeof window === 'undefined') return
+    if (!isInIframe()) return
 
     const handleMessage = (event: MessageEvent) => {
-      if (!isTinaMessage(event.data)) return;
+      if (!isTinaMessage(event.data)) return
 
-      const message = event.data as TinaMessage;
+      const message = event.data as TinaMessage
 
-      if (message.type === "tina:form-change") {
-        const formChange = message as TinaFormChangeMessage;
-        const newData = formChange.payload.data;
-        const collection = formChange.payload.collection;
+      if (message.type === 'tina:form-change') {
+        const formChange = message as TinaFormChangeMessage
+        const newData = formChange.payload.data
+        const collection = formChange.payload.collection
 
-        console.log("[useTina] Received form-change message:", {
+        console.log('[useTina] Received form-change message:', {
           collection: formChange.payload.collection,
           document: formChange.payload.document,
           data: newData,
-        });
+        })
 
         // Mark that we have received live edits - prevents HMR from resetting
-        hasLiveEditsRef.current = true;
+        hasLiveEditsRef.current = true
 
         setData((prev) => {
-          if (!prev || typeof prev !== "object") return prev;
+          if (!prev || typeof prev !== 'object') return prev
 
           // The data structure is typically: { getCollection: { _sys: {...}, ...fields } }
           // We need to find the right key to merge into
-          const prevRecord = prev as Record<string, unknown>;
+          const prevRecord = prev as Record<string, unknown>
 
           // Try to find the getter key (e.g., "getPosts", "getPages")
           // Convention: get + PascalCase(collection)
           const pascalCollection = collection
             .split(/[-_\s]/)
             .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
-            .join("");
-          const getterKey = `get${pascalCollection}`;
+            .join('')
+          const getterKey = `get${pascalCollection}`
 
           // Also check for query key patterns like "post", "posts", or the collection name directly
-          const possibleKeys = [
-            getterKey,
-            collection,
-            `${collection}Connection`,
-          ];
+          const possibleKeys = [getterKey, collection, `${collection}Connection`]
 
-          let targetKey: string | null = null;
+          let targetKey: string | null = null
           for (const key of possibleKeys) {
-            if (key in prevRecord && typeof prevRecord[key] === "object") {
-              targetKey = key;
-              break;
+            if (key in prevRecord && typeof prevRecord[key] === 'object') {
+              targetKey = key
+              break
             }
           }
 
@@ -547,121 +534,113 @@ function useTinaInternal<T extends object>({
                 prevRecord[targetKey] as Record<string, unknown>,
                 newData as Record<string, unknown>,
               ),
-            } as T;
-            console.log("[useTina] Merged data:", {
+            } as T
+            console.log('[useTina] Merged data:', {
               prev,
               targetKey,
               newData,
               merged,
-            });
-            return merged;
+            })
+            return merged
           }
 
           // Fallback: try direct merge (for simpler data structures)
-          const merged = deepMerge(
-            prevRecord,
-            newData as Record<string, unknown>,
-          ) as T;
-          console.log("[useTina] Merged data (fallback):", {
+          const merged = deepMerge(prevRecord, newData as Record<string, unknown>) as T
+          console.log('[useTina] Merged data (fallback):', {
             prev,
             newData,
             merged,
-          });
-          return merged;
-        });
+          })
+          return merged
+        })
       }
 
       // Handle branch switch from admin (v1.1.0)
-      if (message.type === "tina:branch-switch") {
-        const branchSwitch = message as TinaBranchSwitchMessage;
+      if (message.type === 'tina:branch-switch') {
+        const branchSwitch = message as TinaBranchSwitchMessage
 
         if (branchSwitch.payload.reload) {
           // Full page reload for branch switch
-          window.location.reload();
+          window.location.reload()
         } else {
           // Signal that we need to refetch - the app should handle this
           // For now, we just update connection state and notify
-          setIsLoading(true);
-          sendStatus("loading", {
+          setIsLoading(true)
+          sendStatus('loading', {
             isLoading: true,
             document: extractDocumentInfo(documentInfoRef.current.variables),
-          });
+          })
 
           // The actual refetch would need to be handled by the app
           // This is a hook into the process - the site needs to implement
           // branch-aware data fetching
-          console.log(
-            "[TinaCMS] Branch switch requested:",
-            branchSwitch.payload.branch,
-          );
+          console.log('[TinaCMS] Branch switch requested:', branchSwitch.payload.branch)
 
           // Send confirmation (in real implementation, this would happen after refetch)
-          sendBranchSwitched(branchSwitch.payload.branch, true);
-          setIsLoading(false);
+          sendBranchSwitched(branchSwitch.payload.branch, true)
+          setIsLoading(false)
         }
       }
 
       // Respond to document info requests
-      if (message.type === "tina:document-request") {
+      if (message.type === 'tina:document-request') {
         // Extract document info from variables
         // This assumes variables contain collection/document info
-        const vars = documentInfoRef.current.variables;
-        const relativePath = vars.relativePath as string | undefined;
+        const vars = documentInfoRef.current.variables
+        const relativePath = vars.relativePath as string | undefined
 
         if (relativePath) {
           // Parse relativePath to get folder and document
-          const pathParts = relativePath.split("/");
-          const document = pathParts.pop()?.replace(/\.[^/.]+$/, "") || "";
-          const folder = pathParts.join("/") || undefined;
+          const pathParts = relativePath.split('/')
+          const document = pathParts.pop()?.replace(/\.[^/.]+$/, '') || ''
+          const folder = pathParts.join('/') || undefined
 
           sendDocumentInfo({
             found: true,
-            collection: Object.keys(vars).find(
-              (k) => k !== "relativePath",
-            ) as string,
+            collection: Object.keys(vars).find((k) => k !== 'relativePath') as string,
             document,
             folder,
             query: documentInfoRef.current.query,
             variables: vars,
-          });
+          })
         } else {
-          sendDocumentInfo({ found: false });
+          sendDocumentInfo({ found: false })
         }
       }
-    };
+    }
 
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, []);
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [])
 
   // Determine if we're in editing mode
   // Either from Zustand store (for same-window editing) or from iframe connection
-  const isEditing = editMode || connectionState.state === "connected";
+  const isEditing = editMode || connectionState.state === 'connected'
 
   // Automatic click-to-edit: Listen for clicks on data-tina-field elements
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!isEditing) return;
-    if (!isInIframe()) return;
+    if (typeof window === 'undefined') return
+    if (!isEditing) return
+    if (!isInIframe()) return
 
     const handleClick = (event: MouseEvent) => {
       // Find the closest element with data-tina-field
-      const target = event.target as HTMLElement;
-      const fieldElement = target.closest("[data-tina-field]") as HTMLElement;
+      const target = event.target as HTMLElement
+      const fieldElement = target.closest('[data-tina-field]') as HTMLElement
 
-      if (!fieldElement) return;
+      if (!fieldElement) return
 
-      const fieldPath = fieldElement.getAttribute("data-tina-field");
-      if (!fieldPath) return;
+      const fieldPath = fieldElement.getAttribute('data-tina-field')
+      if (!fieldPath) return
 
       // Prevent default behavior (e.g., link clicks) when clicking editable fields
-      event.preventDefault();
-      event.stopPropagation();
+      event.preventDefault()
+      event.stopPropagation()
 
-      console.log("[useTina] Field clicked:", fieldPath);
+      console.log('[useTina] Field clicked:', fieldPath)
 
       // Get element position for potential highlight positioning
-      const rect = fieldElement.getBoundingClientRect();
+      const rect = fieldElement.getBoundingClientRect()
 
       // Send to admin panel
       sendFieldSelect(fieldPath, {
@@ -669,13 +648,13 @@ function useTinaInternal<T extends object>({
         left: rect.left,
         width: rect.width,
         height: rect.height,
-      });
-    };
+      })
+    }
 
     // Use capture phase to handle clicks before other handlers
-    document.addEventListener("click", handleClick, true);
-    return () => document.removeEventListener("click", handleClick, true);
-  }, [isEditing]);
+    document.addEventListener('click', handleClick, true)
+    return () => document.removeEventListener('click', handleClick, true)
+  }, [isEditing])
 
   return {
     data,
@@ -683,7 +662,7 @@ function useTinaInternal<T extends object>({
     isError,
     error,
     isEditing,
-  };
+  }
 }
 
 /**
@@ -692,14 +671,13 @@ function useTinaInternal<T extends object>({
 function extractDocumentInfo(
   variables: Record<string, unknown>,
 ): { collection: string; relativePath: string } | undefined {
-  const relativePath = variables.relativePath as string | undefined;
-  if (!relativePath) return undefined;
+  const relativePath = variables.relativePath as string | undefined
+  if (!relativePath) return undefined
 
   // Try to find collection name from variables
-  const collection =
-    Object.keys(variables).find((k) => k !== "relativePath") || "unknown";
+  const collection = Object.keys(variables).find((k) => k !== 'relativePath') || 'unknown'
 
-  return { collection, relativePath };
+  return { collection, relativePath }
 }
 
 // ============================================================================
@@ -709,68 +687,66 @@ function extractDocumentInfo(
 /**
  * Internal useVisualEditing implementation for React.
  */
-function useVisualEditingInternal(
-  options?: VisualEditingOptions,
-): VisualEditingResult {
-  const editMode = useTinaStore((state: TinaStore) => state.editMode);
-  const connectionState = useConnectionState();
+function useVisualEditingInternal(options?: VisualEditingOptions): VisualEditingResult {
+  const editMode = useTinaStore((state: TinaStore) => state.editMode)
+  const connectionState = useConnectionState()
 
   // Track selected field
-  const [selectedField, setSelectedField] = useState<string | null>(null);
+  const [selectedField, setSelectedField] = useState<string | null>(null)
 
-  const enabled = options?.enabled ?? true;
-  const isConnected = connectionState.state === "connected";
-  const isEditing = (editMode || isConnected) && enabled;
+  const enabled = options?.enabled ?? true
+  const isConnected = connectionState.state === 'connected'
+  const isEditing = (editMode || isConnected) && enabled
 
   // Listen for field focus/blur from admin
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!isInIframe()) return;
+    if (typeof window === 'undefined') return
+    if (!isInIframe()) return
 
     const handleMessage = (event: MessageEvent) => {
-      if (!isTinaMessage(event.data)) return;
+      if (!isTinaMessage(event.data)) return
 
-      const message = event.data as TinaMessage;
+      const message = event.data as TinaMessage
 
-      if (message.type === "tina:field-focus") {
-        setSelectedField(message.payload.fieldPath);
-      } else if (message.type === "tina:field-blur") {
+      if (message.type === 'tina:field-focus') {
+        setSelectedField(message.payload.fieldPath)
+      } else if (message.type === 'tina:field-blur') {
         if (selectedField === message.payload.fieldPath) {
-          setSelectedField(null);
+          setSelectedField(null)
         }
       }
-    };
+    }
 
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [selectedField]);
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [selectedField])
 
   // Automatic click-to-edit: Listen for clicks on data-tina-field elements
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!isEditing) return;
+    if (typeof window === 'undefined') return
+    if (!isEditing) return
 
     const handleClick = (event: MouseEvent) => {
       // Find the closest element with data-tina-field
-      const target = event.target as HTMLElement;
-      const fieldElement = target.closest("[data-tina-field]") as HTMLElement;
+      const target = event.target as HTMLElement
+      const fieldElement = target.closest('[data-tina-field]') as HTMLElement
 
-      if (!fieldElement) return;
+      if (!fieldElement) return
 
-      const fieldPath = fieldElement.getAttribute("data-tina-field");
-      if (!fieldPath) return;
+      const fieldPath = fieldElement.getAttribute('data-tina-field')
+      if (!fieldPath) return
 
       // Prevent default behavior (e.g., link clicks) when clicking editable fields
-      event.preventDefault();
-      event.stopPropagation();
+      event.preventDefault()
+      event.stopPropagation()
 
-      console.log("[TinaCMS] Field clicked:", fieldPath);
+      console.log('[TinaCMS] Field clicked:', fieldPath)
 
       // Update local state
-      setSelectedField(fieldPath);
+      setSelectedField(fieldPath)
 
       // Get element position for potential highlight positioning
-      const rect = fieldElement.getBoundingClientRect();
+      const rect = fieldElement.getBoundingClientRect()
 
       // Send to admin panel
       sendFieldSelect(fieldPath, {
@@ -778,37 +754,37 @@ function useVisualEditingInternal(
         left: rect.left,
         width: rect.width,
         height: rect.height,
-      });
+      })
 
       // Call custom callback if provided
-      options?.onFieldClick?.(fieldPath);
-    };
+      options?.onFieldClick?.(fieldPath)
+    }
 
     // Use capture phase to handle clicks before other handlers
-    document.addEventListener("click", handleClick, true);
-    return () => document.removeEventListener("click", handleClick, true);
-  }, [isEditing, options]);
+    document.addEventListener('click', handleClick, true)
+    return () => document.removeEventListener('click', handleClick, true)
+  }, [isEditing, options])
 
   const handleFieldClick = useCallback(
     (fieldName: string) => {
-      if (!isEditing) return;
+      if (!isEditing) return
 
-      setSelectedField(fieldName);
+      setSelectedField(fieldName)
 
       // Send to admin panel
-      sendFieldSelect(fieldName);
+      sendFieldSelect(fieldName)
 
       // Call custom callback if provided
-      options?.onFieldClick?.(fieldName);
+      options?.onFieldClick?.(fieldName)
     },
     [isEditing, options],
-  );
+  )
 
   return {
     isEditing,
     selectedField,
     onClick: handleFieldClick,
-  };
+  }
 }
 
 // ============================================================================
@@ -835,7 +811,7 @@ function useVisualEditingInternal(
  * ```
  */
 export function useConnection(): TinaConnectionInfo {
-  return useConnectionState();
+  return useConnectionState()
 }
 
 // ============================================================================
@@ -867,7 +843,7 @@ export function useConnection(): TinaConnectionInfo {
  * ```
  */
 export const reactAdapter: FrameworkAdapter = defineFrameworkAdapter({
-  name: "react",
+  name: 'react',
 
   useTina: useTinaInternal,
 
@@ -878,7 +854,7 @@ export const reactAdapter: FrameworkAdapter = defineFrameworkAdapter({
 
   // Data fetching helpers can be framework-specific
   dataFetching: undefined,
-});
+})
 
 // ============================================================================
 // Exported Hooks (for direct import)
@@ -909,10 +885,8 @@ export const reactAdapter: FrameworkAdapter = defineFrameworkAdapter({
  * }
  * ```
  */
-export function useTina<T extends object>(
-  props: UseTinaProps<T>,
-): UseTinaResult<T> {
-  return useTinaInternal(props);
+export function useTina<T extends object>(props: UseTinaProps<T>): UseTinaResult<T> {
+  return useTinaInternal(props)
 }
 
 /**
@@ -936,10 +910,8 @@ export function useTina<T extends object>(
  * }
  * ```
  */
-export function useVisualEditing(
-  options?: VisualEditingOptions,
-): VisualEditingResult {
-  return useVisualEditingInternal(options);
+export function useVisualEditing(options?: VisualEditingOptions): VisualEditingResult {
+  return useVisualEditingInternal(options)
 }
 
 // ============================================================================
@@ -948,9 +920,9 @@ export function useVisualEditing(
 
 export interface TinaFieldProps {
   /** The field name to annotate */
-  name: string;
+  name: string
   /** The parent path (for nested objects) */
-  parentPath?: string;
+  parentPath?: string
 }
 
 /**
@@ -979,18 +951,18 @@ export function tinaField<T extends object>(
   property: keyof T & string,
   index?: number,
 ): string {
-  if (!object) return "";
+  if (!object) return ''
 
   // Build the field path
-  let path = String(property);
+  let path = String(property)
 
   // Handle array indices
-  if (typeof index === "number") {
-    path = `${path}[${index}]`;
+  if (typeof index === 'number') {
+    path = `${path}[${index}]`
   }
 
   // Return the path as a string for data-tina-field attribute
-  return path;
+  return path
 }
 
 // ============================================================================
@@ -1018,18 +990,18 @@ export function tinaField<T extends object>(
 export function useTinaField(basePath?: string) {
   return useCallback(
     (fieldName: string, index?: number) => {
-      let path = basePath ? `${basePath}.${fieldName}` : fieldName;
+      let path = basePath ? `${basePath}.${fieldName}` : fieldName
 
-      if (typeof index === "number") {
-        path = `${path}[${index}]`;
+      if (typeof index === 'number') {
+        path = `${path}[${index}]`
       }
 
       return {
-        "data-tina-field": path,
-      };
+        'data-tina-field': path,
+      }
     },
     [basePath],
-  );
+  )
 }
 
 // ============================================================================
@@ -1038,9 +1010,9 @@ export function useTinaField(basePath?: string) {
 
 export interface TinaEditButtonProps {
   /** Custom class name */
-  className?: string;
+  className?: string
   /** Custom button text */
-  children?: ReactNode;
+  children?: ReactNode
 }
 
 /**
@@ -1061,27 +1033,27 @@ export interface TinaEditButtonProps {
  */
 export function TinaEditButton({
   className,
-  children = "Edit",
+  children = 'Edit',
 }: TinaEditButtonProps): ReactElement | null {
-  const [isClient, setIsClient] = useState(false);
+  const [isClient, setIsClient] = useState(false)
 
   useEffect(() => {
-    setIsClient(true);
-  }, []);
+    setIsClient(true)
+  }, [])
 
-  if (!isClient) return null;
+  if (!isClient) return null
 
   const handleClick = () => {
     // Navigate to admin
-    window.location.href = "/admin";
-  };
+    window.location.href = '/admin'
+  }
 
   // Using createElement to avoid JSX compilation issues
   return {
-    type: "button",
+    type: 'button',
     props: { onClick: handleClick, className, children },
     key: null,
-  } as unknown as ReactElement;
+  } as unknown as ReactElement
 }
 
 // ============================================================================
@@ -1095,7 +1067,7 @@ function deepMerge(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
 ): Record<string, unknown> {
-  const output = { ...target };
+  const output = { ...target }
 
   for (const key in source) {
     if (Object.prototype.hasOwnProperty.call(source, key)) {
@@ -1103,18 +1075,18 @@ function deepMerge(
         output[key] = deepMerge(
           target[key] as Record<string, unknown>,
           source[key] as Record<string, unknown>,
-        );
+        )
       } else {
-        output[key] = source[key];
+        output[key] = source[key]
       }
     }
   }
 
-  return output;
+  return output
 }
 
 function isObject(item: unknown): item is Record<string, unknown> {
-  return Boolean(item && typeof item === "object" && !Array.isArray(item));
+  return Boolean(item && typeof item === 'object' && !Array.isArray(item))
 }
 
 // ============================================================================
@@ -1128,4 +1100,4 @@ export type {
   VisualEditingResult,
   TinaConnectionState,
   TinaConnectionInfo,
-} from "@tinacms/core";
+} from '@tinacms/core'

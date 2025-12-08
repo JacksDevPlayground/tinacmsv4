@@ -1,59 +1,53 @@
 import type {
-  StringField,
-  SelectField,
-  SelectOption,
-  NumberField,
+  ArrayDisplayType,
+  ArrayField,
+  BaseField,
   BooleanField,
   DateTimeField,
-  ImageField,
-  RichTextField,
-  ReferenceField,
-  ObjectField,
-  ArrayField,
-  ArrayDisplayType,
   Field,
-  BaseField,
-} from "../types/fields";
+  ImageField,
+  NumberField,
+  ObjectField,
+  ReferenceField,
+  RichTextField,
+  SelectField,
+  SelectOption,
+  StringField,
+} from '../types/fields'
 
 // =============================================================================
 // Field Builder Types
 // =============================================================================
 
-type OmitType<T> = Omit<T, "type">;
+type OmitType<T> = Omit<T, 'type'>
 
 /**
  * Base options available on all fields
  */
 interface BaseFieldOptions {
-  name: string;
-  label?: string;
-  description?: string;
-  required?: boolean;
+  name: string
+  label?: string
+  description?: string
+  required?: boolean
   /** Custom field plugin component name */
-  component?: string;
+  component?: string
   /**
    * Whether this field is searchable (default: true)
    * Set to false to exclude from search index
    */
-  searchable?: boolean;
+  searchable?: boolean
   /**
    * Search boost multiplier (default: 1)
    * Higher values make matches in this field rank higher
    */
-  searchBoost?: number;
+  searchBoost?: number
 }
 
 type FieldOptions<T extends BaseField> = Omit<
   OmitType<T>,
-  | "name"
-  | "required"
-  | "searchable"
-  | "searchBoost"
-  | "label"
-  | "description"
-  | "component"
+  'name' | 'required' | 'searchable' | 'searchBoost' | 'label' | 'description' | 'component'
 > &
-  BaseFieldOptions;
+  BaseFieldOptions
 
 // =============================================================================
 // String Field Options
@@ -61,19 +55,16 @@ type FieldOptions<T extends BaseField> = Omit<
 
 interface StringFieldOptions extends FieldOptions<StringField> {
   /** Mark as the title field for this collection */
-  isTitle?: boolean;
+  isTitle?: boolean
 }
 
 // =============================================================================
 // Select Field Options
 // =============================================================================
 
-interface SelectFieldOptions extends Omit<
-  FieldOptions<SelectField>,
-  "options"
-> {
+interface SelectFieldOptions extends Omit<FieldOptions<SelectField>, 'options'> {
   /** Predefined options for select/radio */
-  options: Array<string | { label: string; value: string }>;
+  options: Array<string | { label: string; value: string }>
 }
 
 // =============================================================================
@@ -93,8 +84,8 @@ interface BooleanFieldOptions extends FieldOptions<BooleanField> {}
 // =============================================================================
 
 interface DateTimeFieldOptions extends FieldOptions<DateTimeField> {
-  dateFormat?: string;
-  timeFormat?: string;
+  dateFormat?: string
+  timeFormat?: string
 }
 
 // =============================================================================
@@ -108,8 +99,8 @@ interface ImageFieldOptions extends FieldOptions<ImageField> {}
 // =============================================================================
 
 interface RichTextFieldOptions extends FieldOptions<RichTextField> {
-  isBody?: boolean;
-  templates?: unknown[];
+  isBody?: boolean
+  templates?: unknown[]
 }
 
 // =============================================================================
@@ -117,32 +108,29 @@ interface RichTextFieldOptions extends FieldOptions<RichTextField> {
 // =============================================================================
 
 interface ReferenceFieldOptions extends FieldOptions<ReferenceField> {
-  collections: string[];
+  collections: string[]
 }
 
 // =============================================================================
 // Object Field Options
 // =============================================================================
 
-interface ObjectFieldOptions extends Omit<FieldOptions<ObjectField>, "fields"> {
-  fields: Field[];
-  templates?: unknown[];
+interface ObjectFieldOptions extends Omit<FieldOptions<ObjectField>, 'fields'> {
+  fields: Field[]
+  templates?: unknown[]
 }
 
 // =============================================================================
 // Array Field Options
 // =============================================================================
 
-interface ArrayFieldOptions extends Omit<
-  FieldOptions<ArrayField>,
-  "itemField" | "displayType"
-> {
+interface ArrayFieldOptions extends Omit<FieldOptions<ArrayField>, 'itemField' | 'displayType'> {
   /** The field type for each item in the array */
-  itemField: Field;
+  itemField: Field
   /** How to display the array in the UI: 'window' | 'flat' | 'panel' */
-  displayType?: ArrayDisplayType;
+  displayType?: ArrayDisplayType
   /** Label for add button */
-  addLabel?: string;
+  addLabel?: string
 }
 
 // =============================================================================
@@ -181,12 +169,12 @@ export const t = {
    * Create a string field
    */
   string(options: StringFieldOptions): StringField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "string",
+      type: 'string',
       required,
-    };
+    }
   },
 
   /**
@@ -211,96 +199,96 @@ export const t = {
    * ```
    */
   select(options: SelectFieldOptions): SelectField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "select",
+      type: 'select',
       required,
-    };
+    }
   },
 
   /**
    * Create a number field
    */
   number(options: NumberFieldOptions): NumberField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "number",
+      type: 'number',
       required,
-    };
+    }
   },
 
   /**
    * Create a boolean field
    */
   boolean(options: BooleanFieldOptions): BooleanField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "boolean",
+      type: 'boolean',
       required,
-    };
+    }
   },
 
   /**
    * Create a datetime field
    */
   datetime(options: DateTimeFieldOptions): DateTimeField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "datetime",
+      type: 'datetime',
       required,
-    };
+    }
   },
 
   /**
    * Create an image field
    */
   image(options: ImageFieldOptions): ImageField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "image",
+      type: 'image',
       required,
-    };
+    }
   },
 
   /**
    * Create a rich text field (MDX/Markdown)
    */
   richText(options: RichTextFieldOptions): RichTextField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "rich-text",
+      type: 'rich-text',
       required,
-    };
+    }
   },
 
   /**
    * Create a reference field (relation to another collection)
    */
   reference(options: ReferenceFieldOptions): ReferenceField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "reference",
+      type: 'reference',
       required,
-    };
+    }
   },
 
   /**
    * Create an object field (nested fields)
    */
   object(options: ObjectFieldOptions): ObjectField {
-    const { required = false, ...rest } = options;
+    const { required = false, ...rest } = options
     return {
       ...rest,
-      type: "object",
+      type: 'object',
       required,
-    } as ObjectField;
+    } as ObjectField
   },
 
   /**
@@ -330,12 +318,12 @@ export const t = {
    * ```
    */
   array(options: ArrayFieldOptions): ArrayField {
-    const { required = false, displayType = "flat", ...rest } = options;
+    const { required = false, displayType = 'flat', ...rest } = options
     return {
       ...rest,
-      type: "array",
+      type: 'array',
       required,
       displayType,
-    } as ArrayField;
+    } as ArrayField
   },
-} as const;
+} as const

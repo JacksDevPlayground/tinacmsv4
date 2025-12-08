@@ -1,4 +1,3 @@
-import { useTinaStore, type TinaStore, type NavigationSegment } from "tinacms";
 import {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -10,17 +9,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from "@tinacms/ui";
-import { ChevronLeft, CornerDownRight } from "lucide-react";
+  DropdownMenuTrigger,
+} from '@tinacms/ui'
+import { ChevronLeft, CornerDownRight } from 'lucide-react'
+import { type NavigationSegment, type TinaStore, useTinaStore } from 'tinacms'
 
 interface FormBreadcrumbsProps {
   /** The root label to show (e.g., document name) */
-  rootLabel?: string;
+  rootLabel?: string
   /** Called when root is clicked */
-  onRootClick?: () => void;
+  onRootClick?: () => void
 }
 
 /**
@@ -31,12 +31,10 @@ interface FormBreadcrumbsProps {
  */
 function formatLabel(label: string): string {
   // Remove file extension if present
-  const withoutExt = label.replace(/\.[^/.]+$/, "");
+  const withoutExt = label.replace(/\.[^/.]+$/, '')
 
   // Replace hyphens and underscores with spaces, then title case
-  return withoutExt
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return withoutExt.replace(/[-_]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
 }
 
 /**
@@ -45,61 +43,55 @@ function formatLabel(label: string): string {
  * Shows: < Back | Root > ... (dropdown with middle segments) > Current
  * The dropdown contains all segments with visual hierarchy indication
  */
-export function FormBreadcrumbs({
-  rootLabel = "Document",
-  onRootClick,
-}: FormBreadcrumbsProps) {
-  const navigationPath = useTinaStore(
-    (state: TinaStore) => state.navigationPath,
-  );
-  const navigateToRoot = useTinaStore(
-    (state: TinaStore) => state.navigateToRoot,
-  );
-  const navigateToIndex = useTinaStore(
-    (state: TinaStore) => state.navigateToIndex,
-  );
-  const navigateBack = useTinaStore((state: TinaStore) => state.navigateBack);
+export function FormBreadcrumbs({ rootLabel = 'Document', onRootClick }: FormBreadcrumbsProps) {
+  const navigationPath = useTinaStore((state: TinaStore) => state.navigationPath)
+  const navigateToRoot = useTinaStore((state: TinaStore) => state.navigateToRoot)
+  const navigateToIndex = useTinaStore((state: TinaStore) => state.navigateToIndex)
+  const navigateBack = useTinaStore((state: TinaStore) => state.navigateBack)
 
   // Don't render if we're at the root level
   if (navigationPath.length === 0) {
-    return null;
+    return null
   }
 
   const handleRootClick = () => {
-    navigateToRoot();
-    onRootClick?.();
-  };
+    navigateToRoot()
+    onRootClick?.()
+  }
 
   const handleBackClick = () => {
-    navigateBack();
-  };
+    navigateBack()
+  }
 
   const handleSegmentClick = (index: number) => {
-    navigateToIndex(index);
-  };
+    navigateToIndex(index)
+  }
 
   const getSegmentLabel = (segment: NavigationSegment): string => {
     // For array items, show preview (e.g., item title) if available, else label + index
     if (segment.index !== undefined) {
       if (segment.preview) {
-        return segment.preview;
+        return segment.preview
       }
-      return `${segment.label} [${segment.index + 1}]`;
+      return `${segment.label} [${segment.index + 1}]`
     }
 
     // For object fields, always show the field label
-    return segment.label;
-  };
+    return segment.label
+  }
 
   // Format the root label for display
-  const formattedRootLabel = formatLabel(rootLabel);
+  const formattedRootLabel = formatLabel(rootLabel)
 
-  // Current segment is always the last one
-  const currentSegment = navigationPath[navigationPath.length - 1]!;
+  // Current segment is always the last one (length > 0 guaranteed by early return above)
+  const currentSegment = navigationPath[navigationPath.length - 1]
+  if (!currentSegment) {
+    return null
+  }
 
   // Middle segments go in the dropdown (all except the last)
-  const middleSegments = navigationPath.slice(0, -1);
-  const hasMiddleSegments = middleSegments.length > 0;
+  const middleSegments = navigationPath.slice(0, -1)
+  const hasMiddleSegments = middleSegments.length > 0
 
   return (
     <div className="flex items-center border-b border-gray-200 bg-white">
@@ -145,33 +137,24 @@ export function FormBreadcrumbs({
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {/* Root item in dropdown */}
-                    <DropdownMenuItem
-                      onClick={handleRootClick}
-                      className="font-medium"
-                    >
+                    <DropdownMenuItem onClick={handleRootClick} className="font-medium">
                       <span className="flex items-center gap-2 text-muted-foreground">
-                        <span className="w-4 text-center text-[10px] font-mono">
-                          0
-                        </span>
+                        <span className="w-4 text-center text-[10px] font-mono">0</span>
                       </span>
                       {formattedRootLabel}
                     </DropdownMenuItem>
                     {/* Middle segments with visual hierarchy */}
-                    {middleSegments.map((segment, index) => (
+                    {middleSegments.map((segment: NavigationSegment, index: number) => (
                       <DropdownMenuItem
                         key={`${segment.name}-${segment.index ?? index}`}
                         onClick={() => handleSegmentClick(index)}
                         className="group"
                       >
                         <span className="flex items-center gap-2 text-muted-foreground">
-                          <span className="w-4 text-center text-[10px] font-mono">
-                            {index + 1}
-                          </span>
+                          <span className="w-4 text-center text-[10px] font-mono">{index + 1}</span>
                           <CornerDownRight className="size-3 opacity-40" />
                         </span>
-                        <span className="truncate">
-                          {getSegmentLabel(segment)}
-                        </span>
+                        <span className="truncate">{getSegmentLabel(segment)}</span>
                       </DropdownMenuItem>
                     ))}
                     <DropdownMenuSeparator />
@@ -206,5 +189,5 @@ export function FormBreadcrumbs({
         </BreadcrumbList>
       </Breadcrumb>
     </div>
-  );
+  )
 }

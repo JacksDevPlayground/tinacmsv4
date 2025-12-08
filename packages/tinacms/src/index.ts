@@ -1,4 +1,4 @@
-import type { TinaProviderProps } from "./types";
+import type { TinaProviderProps } from './types'
 
 // TinaProvider - Context provider for TinaCMS
 // In TinaCMS v4, we use Zustand directly so the provider is minimal
@@ -12,17 +12,17 @@ export function TinaProvider({ children }: TinaProviderProps) {
 
   // For now, this is a simple passthrough
   // The actual Zustand store is accessed via hooks directly
-  return children;
+  return children
 }
 
 // Re-export everything
-export * from "./types";
-export * from "./store";
-export * from "./hooks";
-export * from "./events";
-export * from "./plugins/fields";
-export * from "./plugins/media";
-export * from "./init";
+export * from './types'
+export * from './store'
+export * from './hooks'
+export * from './events'
+export * from './plugins/fields'
+export * from './plugins/media'
+export * from './init'
 
 // Framework adapters should be imported from their specific paths:
 // - React/Next.js: import { useTina } from 'tinacms/adapters/react'
@@ -45,7 +45,7 @@ export type {
   RouterAdapter,
   DataFetchingAdapter,
   TinaMarkdownProps,
-} from "@tinacms/core";
+} from '@tinacms/core'
 
 // Re-export defineFrameworkAdapter for custom adapters
-export { defineFrameworkAdapter, isFrameworkAdapter } from "@tinacms/core";
+export { defineFrameworkAdapter, isFrameworkAdapter } from '@tinacms/core'

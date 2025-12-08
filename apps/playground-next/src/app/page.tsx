@@ -1,13 +1,13 @@
-import Link from "next/link";
-import { client } from "@/tina/__generated__/client";
-import type { Posts } from "@/tina/__generated__/types";
+import { client } from '@/tina/__generated__/client'
+import type { Posts } from '@/tina/__generated__/types'
+import Link from 'next/link'
 
 // Admin URL - served by Next.js from public/admin
-const ADMIN_URL = "/admin";
+const ADMIN_URL = '/admin'
 
 export default async function HomePage() {
-  const postsConnection = await client.getPostsConnection();
-  const posts = postsConnection.edges.map((e) => e.node);
+  const postsConnection = await client.getPostsConnection()
+  const posts = postsConnection.edges.map((e) => e.node)
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
@@ -18,10 +18,7 @@ export default async function HomePage() {
             TinaCMS v4
           </Link>
           <nav className="flex items-center gap-4">
-            <Link
-              href="/posts"
-              className="text-gray-600 hover:text-gray-900 transition"
-            >
+            <Link href="/posts" className="text-gray-600 hover:text-gray-900 transition">
               Blog
             </Link>
             <a
@@ -36,12 +33,10 @@ export default async function HomePage() {
 
       {/* Hero */}
       <section className="max-w-5xl mx-auto px-6 py-16">
-        <h1 className="text-5xl font-bold text-gray-900 mb-4">
-          Welcome to TinaCMS v4
-        </h1>
+        <h1 className="text-5xl font-bold text-gray-900 mb-4">Welcome to TinaCMS v4</h1>
         <p className="text-xl text-gray-600 mb-8 max-w-2xl">
-          A modern, type-safe CMS built with React 19, Zustand, and GraphQL.
-          Edit your content visually with full TypeScript support.
+          A modern, type-safe CMS built with React 19, Zustand, and GraphQL. Edit your content
+          visually with full TypeScript support.
         </p>
         <div className="flex gap-4">
           <a
@@ -69,16 +64,8 @@ export default async function HomePage() {
               description="Type-safe config and field builder"
               status="ready"
             />
-            <StatusItem
-              name="@tinacms/ui"
-              description="Shadcn-based components"
-              status="ready"
-            />
-            <StatusItem
-              name="tinacms"
-              description="Zustand state management"
-              status="ready"
-            />
+            <StatusItem name="@tinacms/ui" description="Shadcn-based components" status="ready" />
+            <StatusItem name="tinacms" description="Zustand state management" status="ready" />
             <StatusItem
               name="@tinacms/cli"
               description="CLI with GraphQL server + Admin"
@@ -112,9 +99,7 @@ export default async function HomePage() {
               <p>No posts yet. Create your first post in the admin panel!</p>
             </div>
           ) : (
-            posts
-              .slice(0, 3)
-              .map((post) => <PostCard key={post._sys?.path} post={post} />)
+            posts.slice(0, 3).map((post) => <PostCard key={post._sys?.path} post={post} />)
           )}
         </div>
       </section>
@@ -131,31 +116,26 @@ export default async function HomePage() {
           </div>
           <div className="mt-6 space-y-2 text-gray-400 text-sm">
             <p>
-              Then open{" "}
-              <code className="bg-gray-800 px-2 py-1 rounded">
-                http://localhost:4001
-              </code>{" "}
+              Then open <code className="bg-gray-800 px-2 py-1 rounded">http://localhost:4001</code>{' '}
               - everything is served from one URL:
             </p>
             <ul className="list-disc list-inside ml-2 space-y-1">
               <li>
-                <code className="bg-gray-800 px-2 py-1 rounded">/</code> - Your
-                Next.js app (proxied from port 3000)
+                <code className="bg-gray-800 px-2 py-1 rounded">/</code> - Your Next.js app (proxied
+                from port 3000)
               </li>
               <li>
-                <code className="bg-gray-800 px-2 py-1 rounded">/admin</code> -
-                TinaCMS admin panel
+                <code className="bg-gray-800 px-2 py-1 rounded">/admin</code> - TinaCMS admin panel
               </li>
               <li>
-                <code className="bg-gray-800 px-2 py-1 rounded">/graphql</code>{" "}
-                - GraphQL API
+                <code className="bg-gray-800 px-2 py-1 rounded">/graphql</code> - GraphQL API
               </li>
             </ul>
           </div>
         </div>
       </section>
     </main>
-  );
+  )
 }
 
 function StatusItem({
@@ -163,20 +143,20 @@ function StatusItem({
   description,
   status,
 }: {
-  name: string;
-  description: string;
-  status: "ready" | "wip" | "planned";
+  name: string
+  description: string
+  status: 'ready' | 'wip' | 'planned'
 }) {
   const statusColors = {
-    ready: "bg-green-100 text-green-800",
-    wip: "bg-yellow-100 text-yellow-800",
-    planned: "bg-gray-100 text-gray-800",
-  };
+    ready: 'bg-green-100 text-green-800',
+    wip: 'bg-yellow-100 text-yellow-800',
+    planned: 'bg-gray-100 text-gray-800',
+  }
   const statusLabels = {
-    ready: "Ready",
-    wip: "In Progress",
-    planned: "Planned",
-  };
+    ready: 'Ready',
+    wip: 'In Progress',
+    planned: 'Planned',
+  }
 
   return (
     <div className="flex items-start gap-3 p-4 rounded-lg bg-gray-50">
@@ -184,17 +164,15 @@ function StatusItem({
         <h3 className="font-medium text-gray-900">{name}</h3>
         <p className="text-sm text-gray-500">{description}</p>
       </div>
-      <span
-        className={`px-2 py-1 rounded text-xs font-medium ${statusColors[status]}`}
-      >
+      <span className={`px-2 py-1 rounded text-xs font-medium ${statusColors[status]}`}>
         {statusLabels[status]}
       </span>
     </div>
-  );
+  )
 }
 
 function PostCard({ post }: { post: Posts }) {
-  const slug = post._sys?.basename || "unknown";
+  const slug = post._sys?.basename || 'unknown'
 
   return (
     <Link
@@ -203,20 +181,16 @@ function PostCard({ post }: { post: Posts }) {
     >
       <div className="flex items-start justify-between">
         <div>
-          <h3 className="text-lg font-medium text-gray-900 mb-1">
-            {post.title}
-          </h3>
-          {post.description && (
-            <p className="text-gray-600 text-sm mb-2">{post.description}</p>
-          )}
+          <h3 className="text-lg font-medium text-gray-900 mb-1">{post.title}</h3>
+          {post.description && <p className="text-gray-600 text-sm mb-2">{post.description}</p>}
           <div className="flex items-center gap-2 text-sm text-gray-500">
             <time>{new Date(post.date).toLocaleDateString()}</time>
             <span>•</span>
             <span
               className={`px-2 py-0.5 rounded text-xs ${
-                post.status === "published"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-yellow-100 text-yellow-700"
+                post.status === 'published'
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-yellow-100 text-yellow-700'
               }`}
             >
               {String(post.status)}
@@ -225,7 +199,7 @@ function PostCard({ post }: { post: Posts }) {
         </div>
       </div>
     </Link>
-  );
+  )
 }
 
 function CodeBlock({ label, code }: { label: string; code: string }) {
@@ -234,5 +208,5 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
       <p className="text-gray-400 text-xs mb-1">{label}</p>
       <code className="block bg-gray-800 px-4 py-2 rounded">{code}</code>
     </div>
-  );
+  )
 }

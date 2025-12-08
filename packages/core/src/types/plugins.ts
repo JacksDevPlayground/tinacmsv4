@@ -2,8 +2,8 @@
 // Plugin Types
 // =============================================================================
 
-import type { ComponentType } from "react";
-import type { Field } from "./fields";
+import type { ComponentType } from 'react'
+import type { Field } from './fields'
 
 // =============================================================================
 // Field Plugin
@@ -14,20 +14,20 @@ import type { Field } from "./fields";
  */
 export interface FieldPluginProps<T = unknown> {
   /** Field definition from schema */
-  field: Field;
+  field: Field
   /** Current field value */
-  value: T;
+  value: T
   /** Callback to update the value */
-  onChange: (value: T) => void;
+  onChange: (value: T) => void
   /** Validation error message for this field */
-  error?: string;
+  error?: string
   /**
    * Nested errors for object/array fields
    * Keys are relative paths like "title" or "[0].name"
    */
-  fieldErrors?: Record<string, string>;
+  fieldErrors?: Record<string, string>
   /** Whether the field is disabled */
-  disabled?: boolean;
+  disabled?: boolean
 }
 
 /**
@@ -37,20 +37,20 @@ export interface FieldPluginProps<T = unknown> {
  */
 export interface FieldPlugin<T = unknown> {
   /** Unique identifier - matches ui.component value */
-  name: string;
+  name: string
   /** React component for rendering the field */
-  Component: ComponentType<FieldPluginProps<T>>;
+  Component: ComponentType<FieldPluginProps<T>>
   /**
    * Validation function (optional)
    * Return error message string or null if valid
    */
-  validate?: (value: T, field: Field) => string | null;
+  validate?: (value: T, field: Field) => string | null
   /** Parse value before saving to content */
-  parse?: (value: unknown, field: Field) => T;
+  parse?: (value: unknown, field: Field) => T
   /** Format value for display in the form */
-  format?: (value: T, field: Field) => unknown;
+  format?: (value: T, field: Field) => unknown
   /** Default value for new fields */
-  defaultValue?: T | (() => T);
+  defaultValue?: T | (() => T)
 }
 
 /**
@@ -83,10 +83,8 @@ export interface FieldPlugin<T = unknown> {
  * // t.string({ name: 'color', ui: { component: 'color' } })
  * ```
  */
-export function defineFieldPlugin<T = unknown>(
-  plugin: FieldPlugin<T>,
-): FieldPlugin<T> {
-  return plugin;
+export function defineFieldPlugin<T = unknown>(plugin: FieldPlugin<T>): FieldPlugin<T> {
+  return plugin
 }
 
 // =============================================================================
@@ -95,19 +93,19 @@ export function defineFieldPlugin<T = unknown>(
 
 /** Screen Plugin Definition (custom admin screens) */
 export interface ScreenPlugin {
-  name: string;
-  label: string;
-  icon?: string;
-  Component: ComponentType;
+  name: string
+  label: string
+  icon?: string
+  Component: ComponentType
   /** Layout: sidebar or fullscreen */
-  layout?: "sidebar" | "fullscreen";
+  layout?: 'sidebar' | 'fullscreen'
 }
 
 /**
  * Define a screen plugin
  */
 export function defineScreenPlugin(plugin: ScreenPlugin): ScreenPlugin {
-  return plugin;
+  return plugin
 }
 
 // =============================================================================
@@ -116,33 +114,33 @@ export function defineScreenPlugin(plugin: ScreenPlugin): ScreenPlugin {
 
 /** User type for auth plugins */
 export interface User {
-  id: string;
-  email: string;
-  name?: string;
-  role: string;
-  avatar?: string;
+  id: string
+  email: string
+  name?: string
+  role: string
+  avatar?: string
 }
 
 /** Auth Plugin Definition */
 export interface AuthPlugin {
-  name: string;
+  name: string
   /** Check if user is authenticated */
-  isAuthenticated: () => Promise<boolean>;
+  isAuthenticated: () => Promise<boolean>
   /** Get current user */
-  getUser: () => Promise<User | null>;
+  getUser: () => Promise<User | null>
   /** Sign in */
-  signIn: () => Promise<void>;
+  signIn: () => Promise<void>
   /** Sign out */
-  signOut: () => Promise<void>;
+  signOut: () => Promise<void>
   /** Get access token */
-  getToken: () => Promise<string | null>;
+  getToken: () => Promise<string | null>
 }
 
 /**
  * Define an auth plugin
  */
 export function defineAuthPlugin(plugin: AuthPlugin): AuthPlugin {
-  return plugin;
+  return plugin
 }
 
 // =============================================================================
@@ -150,34 +148,34 @@ export function defineAuthPlugin(plugin: AuthPlugin): AuthPlugin {
 // =============================================================================
 
 export interface MediaItem {
-  id: string;
-  filename: string;
-  src: string;
-  type: "file" | "directory" | "folder";
-  size?: number;
-  previewSrc?: string;
+  id: string
+  filename: string
+  src: string
+  type: 'file' | 'directory' | 'folder'
+  size?: number
+  previewSrc?: string
   /** Whether this item is protected and cannot be deleted */
-  isProtected?: boolean;
+  isProtected?: boolean
 }
 
 /** Media Plugin Definition */
 export interface MediaPlugin {
-  name: string;
+  name: string
   /** Upload a file */
-  upload: (file: File, path?: string) => Promise<MediaItem>;
+  upload: (file: File, path?: string) => Promise<MediaItem>
   /** List files in a directory */
-  list: (path?: string) => Promise<MediaItem[]>;
+  list: (path?: string) => Promise<MediaItem[]>
   /** Delete a file or folder */
-  delete: (path: string) => Promise<void>;
+  delete: (path: string) => Promise<void>
   /** Create a folder */
-  createFolder?: (path: string) => Promise<MediaItem>;
+  createFolder?: (path: string) => Promise<MediaItem>
 }
 
 /**
  * Define a media plugin
  */
 export function defineMediaPlugin(plugin: MediaPlugin): MediaPlugin {
-  return plugin;
+  return plugin
 }
 
 // =============================================================================
@@ -185,8 +183,8 @@ export function defineMediaPlugin(plugin: MediaPlugin): MediaPlugin {
 // =============================================================================
 
 export interface PluginRegistry {
-  fields: Map<string, FieldPlugin>;
-  screens: Map<string, ScreenPlugin>;
-  auth?: AuthPlugin;
-  media?: MediaPlugin;
+  fields: Map<string, FieldPlugin>
+  screens: Map<string, ScreenPlugin>
+  auth?: AuthPlugin
+  media?: MediaPlugin
 }

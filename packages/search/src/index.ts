@@ -19,7 +19,7 @@ export {
   type SearchConfig,
   defineSearchPlugin,
   isSearchPlugin,
-} from "./types";
+} from './types'
 
 // Built-in plugins
-export { localSearchPlugin, createLocalSearchClient } from "./local";
+export { localSearchPlugin, createLocalSearchClient } from './local'

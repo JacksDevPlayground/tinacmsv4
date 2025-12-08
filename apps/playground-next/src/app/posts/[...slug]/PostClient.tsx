@@ -1,9 +1,9 @@
-"use client";
+'use client'
 
-import { useMemo } from "react";
-import Link from "next/link";
-import { useTina, tinaField } from "tinacms/adapters/react";
-import type { Posts } from "@/tina/__generated__/types";
+import type { Posts } from '@/tina/__generated__/types'
+import Link from 'next/link'
+import { useMemo } from 'react'
+import { tinaField, useTina } from 'tinacms/adapters/react'
 
 // GraphQL query for fetching a single post
 // This must match the query used to fetch initial data
@@ -24,12 +24,12 @@ export const POST_QUERY = `
       tags
     }
   }
-`;
+`
 
 export interface PostClientProps {
-  data: { getPosts: Posts };
-  query: string;
-  variables: { relativePath: string };
+  data: { getPosts: Posts }
+  query: string
+  variables: { relativePath: string }
 }
 
 /**
@@ -51,18 +51,18 @@ export function PostClient({ data, query, variables }: PostClientProps) {
     query,
     variables,
     data,
-  });
+  })
 
-  const post = tinaData.getPosts;
+  const post = tinaData.getPosts
 
   // Format the date
   const formattedDate = useMemo(() => {
-    return new Date(post.date).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  }, [post.date]);
+    return new Date(post.date).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+  }, [post.date])
 
   return (
     <main className="min-h-screen p-8 max-w-3xl mx-auto">
@@ -82,30 +82,27 @@ export function PostClient({ data, query, variables }: PostClientProps) {
       )}
 
       <header className="mb-8">
-        <Link
-          href="/posts"
-          className="text-blue-600 hover:text-blue-800 text-sm mb-4 inline-block"
-        >
+        <Link href="/posts" className="text-blue-600 hover:text-blue-800 text-sm mb-4 inline-block">
           ← Back to Posts
         </Link>
 
         <div className="flex items-center gap-3 mb-4">
           <span
-            data-tina-field={tinaField(post, "status")}
+            data-tina-field={tinaField(post, 'status')}
             className={`text-xs px-2 py-1 rounded-full transition-all ${
-              isEditing ? "cursor-pointer hover:ring-2 hover:ring-blue-400" : ""
+              isEditing ? 'cursor-pointer hover:ring-2 hover:ring-blue-400' : ''
             } ${
-              post.status === "published"
-                ? "bg-green-100 text-green-800"
-                : "bg-yellow-100 text-yellow-800"
+              post.status === 'published'
+                ? 'bg-green-100 text-green-800'
+                : 'bg-yellow-100 text-yellow-800'
             }`}
           >
             {String(post.status)}
           </span>
           <time
-            data-tina-field={tinaField(post, "date")}
+            data-tina-field={tinaField(post, 'date')}
             className={`text-sm text-gray-500 rounded px-1 transition-all ${
-              isEditing ? "cursor-pointer hover:ring-2 hover:ring-blue-400" : ""
+              isEditing ? 'cursor-pointer hover:ring-2 hover:ring-blue-400' : ''
             }`}
           >
             {formattedDate}
@@ -113,9 +110,9 @@ export function PostClient({ data, query, variables }: PostClientProps) {
         </div>
 
         <h1
-          data-tina-field={tinaField(post, "title")}
+          data-tina-field={tinaField(post, 'title')}
           className={`text-4xl font-bold rounded px-1 transition-all ${
-            isEditing ? "cursor-pointer hover:ring-2 hover:ring-blue-400" : ""
+            isEditing ? 'cursor-pointer hover:ring-2 hover:ring-blue-400' : ''
           }`}
         >
           {post.title}
@@ -123,9 +120,9 @@ export function PostClient({ data, query, variables }: PostClientProps) {
 
         {post.description && (
           <p
-            data-tina-field={tinaField(post, "description")}
+            data-tina-field={tinaField(post, 'description')}
             className={`text-xl text-gray-600 mt-4 rounded px-1 transition-all ${
-              isEditing ? "cursor-pointer hover:ring-2 hover:ring-blue-400" : ""
+              isEditing ? 'cursor-pointer hover:ring-2 hover:ring-blue-400' : ''
             }`}
           >
             {post.description}
@@ -134,19 +131,19 @@ export function PostClient({ data, query, variables }: PostClientProps) {
 
         {post.tags && post.tags.length > 0 && (
           <div
-            data-tina-field={tinaField(post, "tags")}
+            data-tina-field={tinaField(post, 'tags')}
             className={`flex gap-2 mt-4 rounded p-1 transition-all ${
-              isEditing ? "cursor-pointer hover:ring-2 hover:ring-blue-400" : ""
+              isEditing ? 'cursor-pointer hover:ring-2 hover:ring-blue-400' : ''
             }`}
           >
             {post.tags.map((tag: string, index: number) => (
               <span
                 key={`${tag}-${index}`}
-                data-tina-field={tinaField(post, "tags", index)}
+                data-tina-field={tinaField(post, 'tags', index)}
                 className={`text-sm bg-gray-100 text-gray-600 px-3 py-1 rounded-full transition-all ${
                   isEditing
-                    ? "cursor-pointer hover:ring-2 hover:ring-blue-400 hover:bg-gray-200"
-                    : ""
+                    ? 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:bg-gray-200'
+                    : ''
                 }`}
               >
                 #{tag}
@@ -178,5 +175,5 @@ export function PostClient({ data, query, variables }: PostClientProps) {
         )}
       </footer>
     </main>
-  );
+  )
 }

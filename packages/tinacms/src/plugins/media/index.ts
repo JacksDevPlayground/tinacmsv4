@@ -1,1 +1,1 @@
-export { LocalMediaPlugin } from "./LocalMediaPlugin";
+export { LocalMediaPlugin } from './LocalMediaPlugin'

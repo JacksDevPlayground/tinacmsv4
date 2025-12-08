@@ -1,36 +1,23 @@
-import { defineFieldPlugin } from "@tinacms/core";
-import type {
-  Field,
-  ArrayField,
-  ArrayDisplayType,
-  ObjectField,
-} from "@tinacms/core";
-import React, {
-  useCallback,
-  useState,
-  useRef,
-  useEffect,
-  useMemo,
-} from "react";
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
+import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
+import { type FieldPlugin, defineFieldPlugin } from '@tinacms/core'
+import type { ArrayDisplayType, ArrayField, Field, ObjectField } from '@tinacms/core'
 import {
-  Plus,
-  X,
-  GripVertical,
   ChevronDown,
   ChevronRight,
   Copy,
+  GripVertical,
   Image as ImageIcon,
   PanelRightOpen,
-} from "lucide-react";
-import {
-  draggable,
-  dropTargetForElements,
-} from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
-import { useTinaStore } from "../../store";
-import { usePanelNavigation } from "../../hooks/usePanelContext";
+  Plus,
+  X,
+} from 'lucide-react'
+import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react'
+import { usePanelNavigation } from '../../hooks/usePanelContext'
+import { useTinaStore } from '../../store'
+import type { NavigationSegment } from '../../store/navigation'
 
-type DragState = "idle" | "dragging" | "over";
+type DragState = 'idle' | 'dragging' | 'over'
 
 // =============================================================================
 // Helper Functions
@@ -40,9 +27,9 @@ type DragState = "idle" | "dragging" | "over";
  * Check if a value looks like an image path
  */
 function isImagePath(value: unknown): boolean {
-  if (typeof value !== "string") return false;
-  const imageExtensions = /\.(jpg|jpeg|png|gif|webp|avif|svg|ico|bmp|tiff?)$/i;
-  return imageExtensions.test(value) || value.startsWith("data:image/");
+  if (typeof value !== 'string') return false
+  const imageExtensions = /\.(jpg|jpeg|png|gif|webp|avif|svg|ico|bmp|tiff?)$/i
+  return imageExtensions.test(value) || value.startsWith('data:image/')
 }
 
 /**
@@ -57,41 +44,41 @@ function getSmartDisplayTitle(
 ): string {
   // Priority 1: Look for title/name fields
   const titleField = nestedFields.find(
-    (f) => (f as any).isTitle || f.name === "title" || f.name === "name",
-  );
+    (f) => ('isTitle' in f && f.isTitle) || f.name === 'title' || f.name === 'name',
+  )
   if (titleField && objectValue[titleField.name]) {
-    const val = objectValue[titleField.name];
-    if (typeof val === "string" && val.trim() && !isImagePath(val)) {
-      return val.length > 40 ? val.slice(0, 40) + "..." : val;
+    const val = objectValue[titleField.name]
+    if (typeof val === 'string' && val.trim() && !isImagePath(val)) {
+      return val.length > 40 ? val.slice(0, 40) + '...' : val
     }
   }
 
   // Priority 2: Look for label/heading/text fields
-  const labelFields = ["label", "heading", "text", "description", "alt"];
+  const labelFields = ['label', 'heading', 'text', 'description', 'alt']
   for (const fieldName of labelFields) {
-    const val = objectValue[fieldName];
-    if (typeof val === "string" && val.trim() && !isImagePath(val)) {
-      return val.length > 40 ? val.slice(0, 40) + "..." : val;
+    const val = objectValue[fieldName]
+    if (typeof val === 'string' && val.trim() && !isImagePath(val)) {
+      return val.length > 40 ? val.slice(0, 40) + '...' : val
     }
   }
 
   // Priority 3: First non-empty, non-image string value
   for (const field of nestedFields) {
-    const val = objectValue[field.name];
-    if (typeof val === "string" && val.trim() && !isImagePath(val)) {
-      return val.length > 40 ? val.slice(0, 40) + "..." : val;
+    const val = objectValue[field.name]
+    if (typeof val === 'string' && val.trim() && !isImagePath(val)) {
+      return val.length > 40 ? val.slice(0, 40) + '...' : val
     }
   }
 
   // Priority 4: Check if there's an image field and label it
   for (const field of nestedFields) {
-    if (field.type === "image" && objectValue[field.name]) {
-      return `${field.label || "Image"} ${index + 1}`;
+    if (field.type === 'image' && objectValue[field.name]) {
+      return `${field.label || 'Image'} ${index + 1}`
     }
   }
 
   // Fallback: generic label
-  return `${itemLabel} ${index + 1}`;
+  return `${itemLabel} ${index + 1}`
 }
 
 // =============================================================================
@@ -99,12 +86,12 @@ function getSmartDisplayTitle(
 // =============================================================================
 
 interface InsertButtonProps {
-  onInsert: () => void;
-  disabled?: boolean;
+  onInsert: () => void
+  disabled?: boolean
 }
 
 function InsertButton({ onInsert, disabled }: InsertButtonProps) {
-  const [isHovered, setIsHovered] = useState(false);
+  const [isHovered, setIsHovered] = useState(false)
 
   return (
     <div
@@ -125,7 +112,7 @@ function InsertButton({ onInsert, disabled }: InsertButtonProps) {
         style={{
           ...styles.insertButton,
           opacity: isHovered ? 1 : 0,
-          transform: isHovered ? "scale(1)" : "scale(0.8)",
+          transform: isHovered ? 'scale(1)' : 'scale(0.8)',
         }}
         title="Insert item here"
       >
@@ -138,7 +125,7 @@ function InsertButton({ onInsert, disabled }: InsertButtonProps) {
         }}
       />
     </div>
-  );
+  )
 }
 
 // =============================================================================
@@ -146,27 +133,27 @@ function InsertButton({ onInsert, disabled }: InsertButtonProps) {
 // =============================================================================
 
 interface ArrayItemProps {
-  item: unknown;
-  index: number;
-  arrayFieldName: string;
-  itemField: Field;
-  itemLabel: string;
-  displayType: ArrayDisplayType;
-  disabled?: boolean;
+  item: unknown
+  index: number
+  arrayFieldName: string
+  itemField: Field
+  itemLabel: string
+  displayType: ArrayDisplayType
+  disabled?: boolean
   /** Errors for this item's nested fields (relative paths like "text" or "nested.field") */
-  itemErrors?: Record<string, string>;
-  getFieldPlugin: (type: string) => any;
-  navigateInto: (segment: any) => void;
+  itemErrors?: Record<string, string>
+  getFieldPlugin: (type: string) => FieldPlugin | undefined
+  navigateInto: (segment: NavigationSegment) => void
   openPanel: (
     field: ObjectField,
     fieldPath: string,
     value: Record<string, unknown>,
     onChange: (value: Record<string, unknown>) => void,
-  ) => void;
-  onChange: (index: number, value: unknown) => void;
-  onRemove: (index: number) => void;
-  onDuplicate: (index: number) => void;
-  onReorder: (fromIndex: number, toIndex: number) => void;
+  ) => void
+  onChange: (index: number, value: unknown) => void
+  onRemove: (index: number) => void
+  onDuplicate: (index: number) => void
+  onReorder: (fromIndex: number, toIndex: number) => void
 }
 
 function ArrayItem({
@@ -186,30 +173,30 @@ function ArrayItem({
   onDuplicate,
   onReorder,
 }: ArrayItemProps) {
-  const itemRef = useRef<HTMLDivElement>(null);
-  const handleRef = useRef<HTMLDivElement>(null);
-  const [dragState, setDragState] = useState<DragState>("idle");
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(displayType === "flat");
+  const itemRef = useRef<HTMLDivElement>(null)
+  const handleRef = useRef<HTMLDivElement>(null)
+  const [dragState, setDragState] = useState<DragState>('idle')
+  const [isHovered, setIsHovered] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(displayType === 'flat')
 
-  const isObjectItem = itemField.type === "object";
-  const objectField = itemField as ObjectField;
-  const nestedFields = isObjectItem ? objectField.fields || [] : [];
+  const isObjectItem = itemField.type === 'object'
+  const objectField = itemField as ObjectField
+  const nestedFields = isObjectItem ? objectField.fields || [] : []
 
   // Parse item value for object items
   const objectValue = useMemo(() => {
-    if (!isObjectItem) return {};
-    if (!item) return {};
-    if (typeof item === "string") {
+    if (!isObjectItem) return {}
+    if (!item) return {}
+    if (typeof item === 'string') {
       try {
-        return JSON.parse(item);
+        return JSON.parse(item)
       } catch {
-        return {};
+        return {}
       }
     }
-    return item as Record<string, unknown>;
-  }, [item, isObjectItem]);
+    return item as Record<string, unknown>
+  }, [item, isObjectItem])
 
   // Handle nested field change for object items
   const handleNestedFieldChange = useCallback(
@@ -217,105 +204,96 @@ function ArrayItem({
       const newValue = {
         ...objectValue,
         [fieldName]: fieldValue,
-      };
-      onChange(index, newValue);
+      }
+      onChange(index, newValue)
     },
     [objectValue, onChange, index],
-  );
+  )
 
   useEffect(() => {
-    const element = itemRef.current;
-    const handle = handleRef.current;
-    if (!element || !handle || disabled) return;
+    const element = itemRef.current
+    const handle = handleRef.current
+    if (!element || !handle || disabled) return
 
     return combine(
       draggable({
         element,
         dragHandle: handle,
-        getInitialData: () => ({ index, type: "array-item" }),
-        onDragStart: () => setDragState("dragging"),
-        onDrop: () => setDragState("idle"),
+        getInitialData: () => ({ index, type: 'array-item' }),
+        onDragStart: () => setDragState('dragging'),
+        onDrop: () => setDragState('idle'),
       }),
       dropTargetForElements({
         element,
         getData: () => ({ index }),
-        canDrop: ({ source }) => source.data.type === "array-item",
-        onDragEnter: () => setDragState("over"),
-        onDragLeave: () => setDragState("idle"),
+        canDrop: ({ source }) => source.data.type === 'array-item',
+        onDragEnter: () => setDragState('over'),
+        onDragLeave: () => setDragState('idle'),
         onDrop: ({ source }) => {
-          setDragState("idle");
-          const fromIndex = source.data.index as number;
+          setDragState('idle')
+          const fromIndex = source.data.index as number
           if (fromIndex !== index) {
-            onReorder(fromIndex, index);
+            onReorder(fromIndex, index)
           }
         },
       }),
-    );
-  }, [index, disabled, onReorder]);
+    )
+  }, [index, disabled, onReorder])
 
   // Get display title using smart logic
   const displayTitle = useMemo(() => {
-    if (!isObjectItem) return null;
-    return getSmartDisplayTitle(objectValue, nestedFields, itemLabel, index);
-  }, [isObjectItem, objectValue, nestedFields, itemLabel, index]);
+    if (!isObjectItem) return null
+    return getSmartDisplayTitle(objectValue, nestedFields, itemLabel, index)
+  }, [isObjectItem, objectValue, nestedFields, itemLabel, index])
 
   // Check if this item has an image (for showing image icon)
   const hasImage = useMemo(() => {
-    if (!isObjectItem) return false;
+    if (!isObjectItem) return false
     for (const field of nestedFields) {
-      if (field.type === "image" && objectValue[field.name]) {
-        return true;
+      if (field.type === 'image' && objectValue[field.name]) {
+        return true
       }
     }
-    return false;
-  }, [isObjectItem, nestedFields, objectValue]);
+    return false
+  }, [isObjectItem, nestedFields, objectValue])
 
   // Handle navigation into array item (for window display type)
   const handleNavigateIntoItem = () => {
-    if (disabled) return;
+    if (disabled) return
     navigateInto({
       name: arrayFieldName,
       label: displayTitle || `${itemLabel} ${index + 1}`,
       field: itemField,
       index: index,
       preview: displayTitle || undefined,
-    });
-  };
+    })
+  }
 
   // Handle opening side panel for array item (for panel display type)
   const handleOpenPanel = useCallback(() => {
-    if (disabled || !isObjectItem) return;
-    const objectItemField = itemField as ObjectField;
+    if (disabled || !isObjectItem) return
+    const objectItemField = itemField as ObjectField
     openPanel(
       objectItemField,
       `${arrayFieldName}[${index}]`,
       objectValue,
       (newValue: Record<string, unknown>) => {
-        onChange(index, newValue);
+        onChange(index, newValue)
       },
-    );
-  }, [
-    disabled,
-    isObjectItem,
-    itemField,
-    arrayFieldName,
-    index,
-    objectValue,
-    openPanel,
-    onChange,
-  ]);
+    )
+  }, [disabled, isObjectItem, itemField, arrayFieldName, index, objectValue, openPanel, onChange])
 
   // Render object item with nested fields (FLAT mode - inline editing)
-  if (isObjectItem && displayType === "flat") {
-    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0;
+  if (isObjectItem && displayType === 'flat') {
+    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0
     return (
       <div
         ref={itemRef}
         data-array-item={index}
         style={{
           ...styles.cardWrapper,
-          ...(dragState === "dragging" ? styles.cardDragging : {}),
-          ...(dragState === "over" ? styles.cardDragOver : {}),
+          ...(dragState === 'dragging' ? styles.cardDragging : {}),
+          ...(dragState === 'over' ? styles.cardDragOver : {}),
           ...(hasErrors ? styles.cardWrapperError : {}),
         }}
         onMouseEnter={() => setIsHovered(true)}
@@ -348,12 +326,7 @@ function ArrayItem({
 
           <div style={styles.cardInfo}>
             <span style={styles.itemBadge}>{index + 1}</span>
-            {hasImage && (
-              <ImageIcon
-                size={14}
-                style={{ color: "#a3a3a3", flexShrink: 0 }}
-              />
-            )}
+            {hasImage && <ImageIcon size={14} style={{ color: '#a3a3a3', flexShrink: 0 }} />}
             <span style={styles.cardTitle}>{displayTitle}</span>
           </div>
 
@@ -396,57 +369,48 @@ function ArrayItem({
         {isExpanded && (
           <div style={styles.cardFields}>
             {nestedFields.map((nestedField: Field) => {
-              const plugin = getFieldPlugin(
-                nestedField.component || nestedField.type,
-              );
-              const fieldValue = objectValue[nestedField.name];
+              const plugin = getFieldPlugin(nestedField.component || nestedField.type)
+              const fieldValue = objectValue[nestedField.name]
 
               // Get error for this nested field from itemErrors
-              const nestedFieldError = itemErrors?.[nestedField.name];
+              const nestedFieldError = itemErrors?.[nestedField.name]
 
               // For container fields, extract their nested errors
-              const isContainerField =
-                nestedField.type === "object" || nestedField.type === "array";
-              let nestedFieldErrors: Record<string, string> | undefined;
+              const isContainerField = nestedField.type === 'object' || nestedField.type === 'array'
+              let nestedFieldErrors: Record<string, string> | undefined
               if (isContainerField && itemErrors) {
-                nestedFieldErrors = {};
-                const prefix = nestedField.name + ".";
-                const arrayPrefix = nestedField.name + "[";
+                nestedFieldErrors = {}
+                const prefix = nestedField.name + '.'
+                const arrayPrefix = nestedField.name + '['
                 for (const [path, errorMsg] of Object.entries(itemErrors)) {
                   if (path.startsWith(prefix)) {
-                    nestedFieldErrors[path.slice(prefix.length)] = errorMsg;
+                    nestedFieldErrors[path.slice(prefix.length)] = errorMsg
                   } else if (path.startsWith(arrayPrefix)) {
-                    nestedFieldErrors[path.slice(nestedField.name.length)] =
-                      errorMsg;
+                    nestedFieldErrors[path.slice(nestedField.name.length)] = errorMsg
                   }
                 }
                 if (Object.keys(nestedFieldErrors).length === 0) {
-                  nestedFieldErrors = undefined;
+                  nestedFieldErrors = undefined
                 }
               }
 
               if (!plugin) {
+                const inputId = `${arrayFieldName}-${index}-${nestedField.name}`
                 return (
                   <div
                     key={nestedField.name}
                     data-field-name={nestedField.name}
                     style={styles.nestedField}
                   >
-                    <label style={styles.nestedLabel}>
+                    <label htmlFor={inputId} style={styles.nestedLabel}>
                       {nestedField.label || nestedField.name}
-                      {nestedField.required && (
-                        <span style={styles.required}>*</span>
-                      )}
+                      {nestedField.required && <span style={styles.required}>*</span>}
                     </label>
                     <input
+                      id={inputId}
                       type="text"
-                      value={String(fieldValue ?? "")}
-                      onChange={(e) =>
-                        handleNestedFieldChange(
-                          nestedField.name,
-                          e.target.value,
-                        )
-                      }
+                      value={String(fieldValue ?? '')}
+                      onChange={(e) => handleNestedFieldChange(nestedField.name, e.target.value)}
                       disabled={disabled}
                       style={{
                         ...styles.fallbackInput,
@@ -454,14 +418,12 @@ function ArrayItem({
                       }}
                       placeholder={`Enter ${(nestedField.label || nestedField.name).toLowerCase()}`}
                     />
-                    {nestedFieldError && (
-                      <p style={styles.error}>{nestedFieldError}</p>
-                    )}
+                    {nestedFieldError && <p style={styles.error}>{nestedFieldError}</p>}
                   </div>
-                );
+                )
               }
 
-              const FieldComponent = plugin.Component;
+              const FieldComponent = plugin.Component
               return (
                 <div
                   key={nestedField.name}
@@ -479,17 +441,17 @@ function ArrayItem({
                     disabled={disabled}
                   />
                 </div>
-              );
+              )
             })}
           </div>
         )}
       </div>
-    );
+    )
   }
 
   // Render object item as clickable card (PANEL mode - opens side sheet)
-  if (isObjectItem && displayType === "panel") {
-    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0;
+  if (isObjectItem && displayType === 'panel') {
+    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0
     return (
       <div
         ref={itemRef}
@@ -497,8 +459,8 @@ function ArrayItem({
         style={{
           ...styles.clickableCard,
           ...styles.panelCard,
-          ...(dragState === "dragging" ? styles.cardDragging : {}),
-          ...(dragState === "over" ? styles.cardDragOver : {}),
+          ...(dragState === 'dragging' ? styles.cardDragging : {}),
+          ...(dragState === 'over' ? styles.cardDragOver : {}),
           ...(isHovered ? styles.clickableCardHover : {}),
           ...(hasErrors ? styles.clickableCardError : {}),
         }}
@@ -528,13 +490,8 @@ function ArrayItem({
             ...(disabled ? styles.clickableCardDisabled : {}),
           }}
         >
-          <PanelRightOpen
-            size={14}
-            style={{ color: "#3b82f6", flexShrink: 0 }}
-          />
-          {hasImage && (
-            <ImageIcon size={16} style={{ color: "#737373", flexShrink: 0 }} />
-          )}
+          <PanelRightOpen size={14} style={{ color: '#3b82f6', flexShrink: 0 }} />
+          {hasImage && <ImageIcon size={16} style={{ color: '#737373', flexShrink: 0 }} />}
           <span style={styles.clickableCardTitle}>{displayTitle}</span>
         </button>
 
@@ -572,20 +529,20 @@ function ArrayItem({
           </button>
         </div>
       </div>
-    );
+    )
   }
 
   // Render object item as clickable card (WINDOW mode - navigates into nested view)
-  if (isObjectItem && displayType === "window") {
-    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0;
+  if (isObjectItem && displayType === 'window') {
+    const hasErrors = itemErrors && Object.keys(itemErrors).length > 0
     return (
       <div
         ref={itemRef}
         data-array-item={index}
         style={{
           ...styles.clickableCard,
-          ...(dragState === "dragging" ? styles.cardDragging : {}),
-          ...(dragState === "over" ? styles.cardDragOver : {}),
+          ...(dragState === 'dragging' ? styles.cardDragging : {}),
+          ...(dragState === 'over' ? styles.cardDragOver : {}),
           ...(isHovered ? styles.clickableCardHover : {}),
           ...(hasErrors ? styles.clickableCardError : {}),
         }}
@@ -615,14 +572,9 @@ function ArrayItem({
             ...(disabled ? styles.clickableCardDisabled : {}),
           }}
         >
-          {hasImage && (
-            <ImageIcon size={16} style={{ color: "#737373", flexShrink: 0 }} />
-          )}
+          {hasImage && <ImageIcon size={16} style={{ color: '#737373', flexShrink: 0 }} />}
           <span style={styles.clickableCardTitle}>{displayTitle}</span>
-          <ChevronRight
-            size={16}
-            style={{ color: "#a3a3a3", flexShrink: 0, marginLeft: "auto" }}
-          />
+          <ChevronRight size={16} style={{ color: '#a3a3a3', flexShrink: 0, marginLeft: 'auto' }} />
         </button>
 
         {/* Action buttons */}
@@ -659,22 +611,22 @@ function ArrayItem({
           </button>
         </div>
       </div>
-    );
+    )
   }
 
   // Render primitive item (string, number, etc.)
-  const plugin = getFieldPlugin(itemField.component || itemField.type);
+  const plugin = getFieldPlugin(itemField.component || itemField.type)
 
-  if (plugin && itemField.type !== "string") {
-    const FieldComponent = plugin.Component;
+  if (plugin && itemField.type !== 'string') {
+    const FieldComponent = plugin.Component
     return (
       <div
         ref={itemRef}
         data-array-item={index}
         style={{
           ...styles.primitiveCard,
-          ...(dragState === "dragging" ? styles.cardDragging : {}),
-          ...(dragState === "over" ? styles.cardDragOver : {}),
+          ...(dragState === 'dragging' ? styles.cardDragging : {}),
+          ...(dragState === 'over' ? styles.cardDragOver : {}),
         }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -732,7 +684,7 @@ function ArrayItem({
           </button>
         </div>
       </div>
-    );
+    )
   }
 
   // Default: simple string input
@@ -742,8 +694,8 @@ function ArrayItem({
       data-array-item={index}
       style={{
         ...styles.primitiveCard,
-        ...(dragState === "dragging" ? styles.cardDragging : {}),
-        ...(dragState === "over" ? styles.cardDragOver : {}),
+        ...(dragState === 'dragging' ? styles.cardDragging : {}),
+        ...(dragState === 'over' ? styles.cardDragOver : {}),
         ...(isFocused ? styles.primitiveCardFocus : {}),
       }}
       onMouseEnter={() => setIsHovered(true)}
@@ -762,10 +714,8 @@ function ArrayItem({
       <span style={styles.itemBadge}>{index + 1}</span>
       <input
         type="text"
-        value={String(item ?? "")}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-          onChange(index, e.target.value)
-        }
+        value={String(item ?? '')}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(index, e.target.value)}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         disabled={disabled}
@@ -809,7 +759,7 @@ function ArrayItem({
         </button>
       </div>
     </div>
-  );
+  )
 }
 
 // =============================================================================
@@ -817,101 +767,98 @@ function ArrayItem({
 // =============================================================================
 
 export const ArrayFieldPlugin = defineFieldPlugin<unknown[]>({
-  name: "array",
+  name: 'array',
   Component: ({ field, value, onChange, error, fieldErrors, disabled }) => {
-    const getFieldPlugin = useTinaStore((state) => state.getFieldPlugin);
+    const getFieldPlugin = useTinaStore((state) => state.getFieldPlugin)
 
     // Use panel-aware navigation - automatically uses panel navigation when inside a panel
-    const { navigateInto, openPanel } = usePanelNavigation();
-    const items = Array.isArray(value) ? value : [];
+    const { navigateInto, openPanel } = usePanelNavigation()
+    const items = Array.isArray(value) ? value : []
 
-    const arrayField = field as ArrayField;
-    const itemField = arrayField.itemField || { type: "string", name: "item" };
-    const isObjectItem = itemField.type === "object";
-    const displayType: ArrayDisplayType = arrayField.displayType || "flat";
+    const arrayField = field as ArrayField
+    const itemField = arrayField.itemField || { type: 'string', name: 'item' }
+    const isObjectItem = itemField.type === 'object'
+    const displayType: ArrayDisplayType = arrayField.displayType || 'flat'
 
     // Get default value for new items
     const getDefaultValue = useCallback(() => {
       if (isObjectItem) {
-        return {};
+        return {}
       }
-      const plugin = getFieldPlugin(itemField.type);
-      return plugin?.defaultValue ?? "";
-    }, [isObjectItem, itemField.type, getFieldPlugin]);
+      const plugin = getFieldPlugin(itemField.type)
+      return plugin?.defaultValue ?? ''
+    }, [isObjectItem, itemField.type, getFieldPlugin])
 
     const handleAdd = useCallback(() => {
-      onChange([...items, getDefaultValue()]);
-    }, [items, onChange, getDefaultValue]);
+      onChange([...items, getDefaultValue()])
+    }, [items, onChange, getDefaultValue])
 
     const handleInsertAt = useCallback(
       (index: number) => {
-        const newItems = [...items];
-        newItems.splice(index, 0, getDefaultValue());
-        onChange(newItems);
+        const newItems = [...items]
+        newItems.splice(index, 0, getDefaultValue())
+        onChange(newItems)
       },
       [items, onChange, getDefaultValue],
-    );
+    )
 
     const handleRemove = useCallback(
       (index: number) => {
-        const newItems = items.filter((_, i) => i !== index);
-        onChange(newItems);
+        const newItems = items.filter((_, i) => i !== index)
+        onChange(newItems)
       },
       [items, onChange],
-    );
+    )
 
     const handleDuplicate = useCallback(
       (index: number) => {
-        const newItems = [...items];
-        const itemToDuplicate = items[index];
+        const newItems = [...items]
+        const itemToDuplicate = items[index]
         // Deep clone the item
         const clonedItem =
-          typeof itemToDuplicate === "object" && itemToDuplicate !== null
+          typeof itemToDuplicate === 'object' && itemToDuplicate !== null
             ? JSON.parse(JSON.stringify(itemToDuplicate))
-            : itemToDuplicate;
-        newItems.splice(index + 1, 0, clonedItem);
-        onChange(newItems);
+            : itemToDuplicate
+        newItems.splice(index + 1, 0, clonedItem)
+        onChange(newItems)
       },
       [items, onChange],
-    );
+    )
 
     const handleChange = useCallback(
       (index: number, newValue: unknown) => {
-        const newItems = [...items];
-        newItems[index] = newValue;
-        onChange(newItems);
+        const newItems = [...items]
+        newItems[index] = newValue
+        onChange(newItems)
       },
       [items, onChange],
-    );
+    )
 
     const handleReorder = useCallback(
       (fromIndex: number, toIndex: number) => {
-        const newItems = [...items];
-        const [movedItem] = newItems.splice(fromIndex, 1);
-        newItems.splice(toIndex, 0, movedItem);
-        onChange(newItems);
+        const newItems = [...items]
+        const [movedItem] = newItems.splice(fromIndex, 1)
+        newItems.splice(toIndex, 0, movedItem)
+        onChange(newItems)
       },
       [items, onChange],
-    );
+    )
 
-    const itemLabel =
-      arrayField.addLabel || itemField.label || itemField.name || "Item";
+    const itemLabel = arrayField.addLabel || itemField.label || itemField.name || 'Item'
 
     return (
       <div style={styles.fieldWrapper}>
         <div style={styles.header}>
-          <label style={styles.label}>
+          <span style={styles.label}>
             {field.label || field.name}
             {field.required && <span style={styles.required}>*</span>}
-          </label>
+          </span>
           <span style={styles.count}>
-            {items.length} item{items.length !== 1 ? "s" : ""}
+            {items.length} item{items.length !== 1 ? 's' : ''}
           </span>
         </div>
 
-        {field.description && (
-          <p style={styles.description}>{field.description}</p>
-        )}
+        {field.description && <p style={styles.description}>{field.description}</p>}
 
         {/* Items list with insert buttons */}
         <div
@@ -939,34 +886,30 @@ export const ArrayFieldPlugin = defineFieldPlugin<unknown[]>({
           ) : (
             <>
               {/* Insert at top */}
-              <InsertButton
-                onInsert={() => handleInsertAt(0)}
-                disabled={disabled}
-              />
+              <InsertButton onInsert={() => handleInsertAt(0)} disabled={disabled} />
 
               {items.map((item, index) => {
                 // Extract errors for this item from fieldErrors
                 // fieldErrors has paths like "[0].text", "[1].url"
-                let itemErrors: Record<string, string> | undefined;
+                let itemErrors: Record<string, string> | undefined
                 if (fieldErrors) {
-                  const indexPrefix = `[${index}].`;
-                  const indexOnly = `[${index}]`;
-                  itemErrors = {};
+                  const indexPrefix = `[${index}].`
+                  const indexOnly = `[${index}]`
+                  itemErrors = {}
                   for (const [path, errorMsg] of Object.entries(fieldErrors)) {
                     if (path.startsWith(indexPrefix)) {
                       // Nested field error: "[0].text" -> "text"
-                      itemErrors[path.slice(indexPrefix.length)] = errorMsg;
+                      itemErrors[path.slice(indexPrefix.length)] = errorMsg
                     } else if (path === indexOnly) {
                       // Item-level error
-                      itemErrors[""] = errorMsg;
+                      itemErrors[''] = errorMsg
                     }
                   }
                   if (Object.keys(itemErrors).length === 0) {
-                    itemErrors = undefined;
+                    itemErrors = undefined
                   }
                 }
-                const hasItemErrors =
-                  itemErrors && Object.keys(itemErrors).length > 0;
+                const hasItemErrors = itemErrors && Object.keys(itemErrors).length > 0
 
                 return (
                   <React.Fragment key={index}>
@@ -988,12 +931,9 @@ export const ArrayFieldPlugin = defineFieldPlugin<unknown[]>({
                       onReorder={handleReorder}
                     />
                     {/* Insert after each item */}
-                    <InsertButton
-                      onInsert={() => handleInsertAt(index + 1)}
-                      disabled={disabled}
-                    />
+                    <InsertButton onInsert={() => handleInsertAt(index + 1)} disabled={disabled} />
                   </React.Fragment>
-                );
+                )
               })}
             </>
           )}
@@ -1017,16 +957,16 @@ export const ArrayFieldPlugin = defineFieldPlugin<unknown[]>({
 
         {error && <p style={styles.error}>{error}</p>}
       </div>
-    );
+    )
   },
   validate: (value, field) => {
     if (field.required && (!value || value.length === 0)) {
-      return `${field.label || field.name} requires at least one item`;
+      return `${field.label || field.name} requires at least one item`
     }
-    return null;
+    return null
   },
   defaultValue: [],
-});
+})
 
 // =============================================================================
 // Styles
@@ -1034,317 +974,317 @@ export const ArrayFieldPlugin = defineFieldPlugin<unknown[]>({
 
 const styles: Record<string, React.CSSProperties> = {
   fieldWrapper: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
   },
   header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "8px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
   },
   label: {
-    fontSize: "10px",
+    fontSize: '10px',
     fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.1em",
-    color: "#525252",
+    textTransform: 'uppercase',
+    letterSpacing: '0.1em',
+    color: '#525252',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
   },
   count: {
-    fontSize: "10px",
-    color: "#a3a3a3",
+    fontSize: '10px',
+    color: '#a3a3a3',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
   },
   required: {
-    color: "#dc2626",
-    marginLeft: "4px",
+    color: '#dc2626',
+    marginLeft: '4px',
   },
   description: {
-    fontSize: "12px",
-    color: "#737373",
+    fontSize: '12px',
+    color: '#737373',
     margin: 0,
     lineHeight: 1.4,
   },
   itemsContainer: {
-    display: "flex",
-    flexDirection: "column",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#e5e5e5",
-    backgroundColor: "#fafafa",
-    padding: "4px 8px",
+    display: 'flex',
+    flexDirection: 'column',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#e5e5e5',
+    backgroundColor: '#fafafa',
+    padding: '4px 8px',
   },
   itemsContainerError: {
-    borderColor: "#dc2626",
-    boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.2)",
+    borderColor: '#dc2626',
+    boxShadow: '0 0 0 2px rgba(220, 38, 38, 0.2)',
   },
   emptyState: {
-    padding: "24px 16px",
-    textAlign: "center",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "12px",
+    padding: '24px 16px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '12px',
   },
   emptyText: {
-    fontSize: "12px",
-    color: "#a3a3a3",
+    fontSize: '12px',
+    color: '#a3a3a3',
     margin: 0,
-    fontStyle: "italic",
+    fontStyle: 'italic',
   },
   emptyAddButton: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    padding: "8px 16px",
-    fontSize: "11px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '8px 16px',
+    fontSize: '11px',
     fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#EC4815",
-    backgroundColor: "#ffffff",
-    color: "#EC4815",
-    cursor: "pointer",
-    transition: "all 0.15s ease",
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#EC4815',
+    backgroundColor: '#ffffff',
+    color: '#EC4815',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
 
   // Insert button styles
   insertButtonWrapper: {
-    display: "flex",
-    alignItems: "center",
-    height: "20px",
-    margin: "0 8px",
-    position: "relative",
+    display: 'flex',
+    alignItems: 'center',
+    height: '20px',
+    margin: '0 8px',
+    position: 'relative',
   },
   insertButtonLine: {
     flex: 1,
-    height: "2px",
-    backgroundColor: "#EC4815",
-    transition: "opacity 0.15s ease",
+    height: '2px',
+    backgroundColor: '#EC4815',
+    transition: 'opacity 0.15s ease',
   },
   insertButton: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: "20px",
-    height: "20px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '20px',
+    height: '20px',
     padding: 0,
-    border: "2px solid #EC4815",
-    borderRadius: "50%",
-    backgroundColor: "#ffffff",
-    color: "#EC4815",
-    cursor: "pointer",
-    transition: "all 0.15s ease",
+    border: '2px solid #EC4815',
+    borderRadius: '50%',
+    backgroundColor: '#ffffff',
+    color: '#EC4815',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
     flexShrink: 0,
   },
 
   // Clickable card styles (window/panel mode)
   clickableCard: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    backgroundColor: "#ffffff",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#e5e5e5",
-    borderRadius: "6px",
-    padding: "4px 8px",
-    transition: "all 0.15s ease",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#ffffff',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#e5e5e5',
+    borderRadius: '6px',
+    padding: '4px 8px',
+    transition: 'all 0.15s ease',
   },
   clickableCardError: {
-    borderColor: "#dc2626",
-    boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.2)",
+    borderColor: '#dc2626',
+    boxShadow: '0 0 0 2px rgba(220, 38, 38, 0.2)',
   },
   panelCard: {
-    borderColor: "#3b82f6",
-    borderLeftWidth: "4px",
+    borderColor: '#3b82f6',
+    borderLeftWidth: '4px',
   },
   clickableCardHover: {
-    borderColor: "#d4d4d4",
-    boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+    borderColor: '#d4d4d4',
+    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
   },
   clickableCardContent: {
     flex: 1,
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    padding: "10px 12px",
-    border: "none",
-    backgroundColor: "transparent",
-    cursor: "pointer",
-    textAlign: "left",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '10px 12px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    textAlign: 'left',
     minWidth: 0,
   },
   clickableCardDisabled: {
     opacity: 0.6,
-    cursor: "not-allowed",
+    cursor: 'not-allowed',
   },
   clickableCardTitle: {
     flex: 1,
-    fontSize: "14px",
+    fontSize: '14px',
     fontWeight: 500,
-    color: "#171717",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    color: '#171717',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
 
   // Card wrapper styles (flat mode)
   cardWrapper: {
-    backgroundColor: "#ffffff",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#e5e5e5",
-    borderRadius: "6px",
-    overflow: "hidden",
-    transition: "all 0.15s ease",
+    backgroundColor: '#ffffff',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#e5e5e5',
+    borderRadius: '6px',
+    overflow: 'hidden',
+    transition: 'all 0.15s ease',
   },
   cardWrapperError: {
-    borderColor: "#dc2626",
-    boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.2)",
+    borderColor: '#dc2626',
+    boxShadow: '0 0 0 2px rgba(220, 38, 38, 0.2)',
   },
   cardDragging: {
     opacity: 0.5,
-    borderStyle: "dashed",
-    borderColor: "#a3a3a3",
+    borderStyle: 'dashed',
+    borderColor: '#a3a3a3',
   },
   cardDragOver: {
-    borderColor: "#EC4815",
-    boxShadow: "0 0 0 3px rgba(236, 72, 21, 0.2)",
+    borderColor: '#EC4815',
+    boxShadow: '0 0 0 3px rgba(236, 72, 21, 0.2)',
   },
   cardHeader: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    padding: "8px 12px",
-    backgroundColor: "#f9fafb",
-    borderBottom: "1px solid #e5e5e5",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 12px',
+    backgroundColor: '#f9fafb',
+    borderBottom: '1px solid #e5e5e5',
   },
   cardInfo: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
     flex: 1,
     minWidth: 0,
   },
   cardTitle: {
-    fontSize: "13px",
+    fontSize: '13px',
     fontWeight: 500,
-    color: "#171717",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    color: '#171717',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   cardFields: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-    padding: "12px",
-    backgroundColor: "#ffffff",
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    padding: '12px',
+    backgroundColor: '#ffffff',
   },
   cardActions: {
-    display: "flex",
-    alignItems: "center",
-    gap: "4px",
-    transition: "opacity 0.15s ease",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    transition: 'opacity 0.15s ease',
     flexShrink: 0,
   },
 
   // Primitive card styles
   primitiveCard: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    backgroundColor: "#ffffff",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#e5e5e5",
-    borderRadius: "6px",
-    padding: "4px 8px",
-    transition: "all 0.15s ease",
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#ffffff',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#e5e5e5',
+    borderRadius: '6px',
+    padding: '4px 8px',
+    transition: 'all 0.15s ease',
   },
   primitiveCardFocus: {
-    borderColor: "#3b82f6",
-    boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.2)",
+    borderColor: '#3b82f6',
+    boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.2)',
   },
 
   // Common elements
   dragHandle: {
-    display: "flex",
-    alignItems: "center",
-    cursor: "grab",
-    padding: "4px",
-    userSelect: "none",
+    display: 'flex',
+    alignItems: 'center',
+    cursor: 'grab',
+    padding: '4px',
+    userSelect: 'none',
     flexShrink: 0,
   },
   dragHandleDisabled: {
-    cursor: "not-allowed",
+    cursor: 'not-allowed',
   },
   itemBadge: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "22px",
-    height: "22px",
-    padding: "0 6px",
-    fontSize: "10px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: '22px',
+    height: '22px',
+    padding: '0 6px',
+    fontSize: '10px',
     fontWeight: 700,
-    color: "#525252",
-    backgroundColor: "#e5e5e5",
-    borderRadius: "4px",
+    color: '#525252',
+    backgroundColor: '#e5e5e5',
+    borderRadius: '4px',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
     flexShrink: 0,
   },
   expandButton: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "4px",
-    border: "none",
-    backgroundColor: "transparent",
-    cursor: "pointer",
-    borderRadius: "4px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    borderRadius: '4px',
     flexShrink: 0,
   },
   actionButton: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: "26px",
-    height: "26px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '26px',
+    height: '26px',
     padding: 0,
-    border: "1px solid #e5e5e5",
-    borderRadius: "4px",
-    backgroundColor: "#ffffff",
-    color: "#737373",
-    cursor: "pointer",
-    transition: "all 0.15s ease",
+    border: '1px solid #e5e5e5',
+    borderRadius: '4px',
+    backgroundColor: '#ffffff',
+    color: '#737373',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
   actionButtonDisabled: {
     opacity: 0.3,
-    cursor: "not-allowed",
+    cursor: 'not-allowed',
   },
   removeActionButton: {
-    color: "#dc2626",
-    borderColor: "#fecaca",
+    color: '#dc2626',
+    borderColor: '#fecaca',
   },
 
   // Input styles
   itemInput: {
     flex: 1,
-    padding: "10px 12px",
-    fontSize: "13px",
-    fontFamily: "inherit",
-    border: "none",
-    backgroundColor: "transparent",
-    color: "#0a0a0a",
-    outline: "none",
+    padding: '10px 12px',
+    fontSize: '13px',
+    fontFamily: 'inherit',
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: '#0a0a0a',
+    outline: 'none',
     minWidth: 0,
   },
   itemInputFocus: {
@@ -1352,8 +1292,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inputDisabled: {
     opacity: 0.5,
-    cursor: "not-allowed",
-    backgroundColor: "#f5f5f5",
+    cursor: 'not-allowed',
+    backgroundColor: '#f5f5f5',
   },
   pluginFieldWrapper: {
     flex: 1,
@@ -1363,64 +1303,64 @@ const styles: Record<string, React.CSSProperties> = {
   // Nested field styles
   nestedField: {},
   nestedLabel: {
-    display: "block",
-    fontSize: "10px",
+    display: 'block',
+    fontSize: '10px',
     fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.1em",
-    color: "#525252",
+    textTransform: 'uppercase',
+    letterSpacing: '0.1em',
+    color: '#525252',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
-    marginBottom: "6px",
+    marginBottom: '6px',
   },
   fallbackInput: {
-    width: "100%",
-    padding: "10px 12px",
-    fontSize: "13px",
-    fontFamily: "inherit",
-    borderWidth: "2px",
-    borderStyle: "solid",
-    borderColor: "#d4d4d4",
-    borderRadius: "4px",
-    backgroundColor: "#ffffff",
-    color: "#0a0a0a",
-    outline: "none",
-    transition: "border-color 0.15s ease",
-    boxSizing: "border-box",
+    width: '100%',
+    padding: '10px 12px',
+    fontSize: '13px',
+    fontFamily: 'inherit',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: '#d4d4d4',
+    borderRadius: '4px',
+    backgroundColor: '#ffffff',
+    color: '#0a0a0a',
+    outline: 'none',
+    transition: 'border-color 0.15s ease',
+    boxSizing: 'border-box',
   },
   fallbackInputError: {
-    borderColor: "#dc2626",
+    borderColor: '#dc2626',
   },
 
   // Add button
   addButton: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    padding: "10px 16px",
-    fontSize: "11px",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '10px 16px',
+    fontSize: '11px',
     fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
-    borderWidth: "2px",
-    borderStyle: "dashed",
-    borderColor: "#d4d4d4",
-    backgroundColor: "#ffffff",
-    color: "#525252",
-    cursor: "pointer",
-    transition: "all 0.15s ease",
+    borderWidth: '2px',
+    borderStyle: 'dashed',
+    borderColor: '#d4d4d4',
+    backgroundColor: '#ffffff',
+    color: '#525252',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
   addButtonDisabled: {
     opacity: 0.5,
-    cursor: "not-allowed",
+    cursor: 'not-allowed',
   },
 
   // Error
   error: {
-    fontSize: "11px",
-    color: "#dc2626",
+    fontSize: '11px',
+    color: '#dc2626',
     margin: 0,
     fontFamily: "ui-monospace, 'SF Mono', Monaco, 'Cascadia Mono', monospace",
   },
-};
+}

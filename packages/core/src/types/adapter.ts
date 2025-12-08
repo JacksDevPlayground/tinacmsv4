@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod'
 
 // =============================================================================
 // Framework Adapter Types
@@ -15,11 +15,11 @@ import { z } from "zod";
  */
 export interface UseTinaProps<T extends object = Record<string, unknown>> {
   /** GraphQL query string */
-  query: string;
+  query: string
   /** GraphQL query variables */
-  variables: Record<string, unknown>;
+  variables: Record<string, unknown>
   /** Initial data from SSR/SSG */
-  data: T;
+  data: T
 }
 
 /**
@@ -27,18 +27,18 @@ export interface UseTinaProps<T extends object = Record<string, unknown>> {
  */
 export interface UseTinaResult<T extends object = Record<string, unknown>> {
   /** Current document data (synced with editor when in edit mode) */
-  data: T;
+  data: T
   /** Whether data is currently being loaded/refreshed */
-  isLoading: boolean;
+  isLoading: boolean
   /** Whether an error occurred */
-  isError: boolean;
+  isError: boolean
   /** Error details (if isError is true) */
   error?: {
-    message: string;
-    code?: string;
-  };
+    message: string
+    code?: string
+  }
   /** Whether the user is in edit mode */
-  isEditing: boolean;
+  isEditing: boolean
 }
 
 // =============================================================================
@@ -50,11 +50,11 @@ export interface UseTinaResult<T extends object = Record<string, unknown>> {
  */
 export interface VisualEditingOptions {
   /** Whether visual editing is enabled (default: true) */
-  enabled?: boolean;
+  enabled?: boolean
   /** Custom CSS selector for editable elements */
-  selector?: string;
+  selector?: string
   /** Callback when a field is clicked */
-  onFieldClick?: (fieldName: string) => void;
+  onFieldClick?: (fieldName: string) => void
 }
 
 /**
@@ -62,11 +62,11 @@ export interface VisualEditingOptions {
  */
 export interface VisualEditingResult {
   /** Whether the user is in edit mode */
-  isEditing: boolean;
+  isEditing: boolean
   /** Currently selected field path (null if none) */
-  selectedField: string | null;
+  selectedField: string | null
   /** Handler to call when a field is clicked */
-  onClick: (fieldName: string) => void;
+  onClick: (fieldName: string) => void
 }
 
 // =============================================================================
@@ -79,15 +79,15 @@ export interface VisualEditingResult {
  */
 export interface RouterInstance {
   /** Current pathname */
-  pathname: string;
+  pathname: string
   /** Current query parameters */
-  query: Record<string, string | string[] | undefined>;
+  query: Record<string, string | string[] | undefined>
   /** Push a new route */
-  push: (path: string) => void | Promise<void>;
+  push: (path: string) => void | Promise<void>
   /** Replace current route */
-  replace: (path: string) => void | Promise<void>;
+  replace: (path: string) => void | Promise<void>
   /** Go back in history */
-  back: () => void;
+  back: () => void
 }
 
 /**
@@ -95,15 +95,15 @@ export interface RouterInstance {
  */
 export interface LinkProps {
   /** Target URL */
-  href: string;
+  href: string
   /** Child elements */
-  children?: unknown;
+  children?: unknown
   /** Additional class names */
-  className?: string;
+  className?: string
   /** Link target */
-  target?: string;
+  target?: string
   /** Link rel attribute */
-  rel?: string;
+  rel?: string
 }
 
 /**
@@ -111,11 +111,11 @@ export interface LinkProps {
  */
 export interface RouterAdapter {
   /** Hook to get router instance */
-  useRouter: () => RouterInstance;
+  useRouter: () => RouterInstance
   /** Link component for navigation */
-  Link: unknown; // ComponentType varies by framework
+  Link: unknown // ComponentType varies by framework
   /** Programmatic navigation function */
-  navigate: (path: string) => void | Promise<void>;
+  navigate: (path: string) => void | Promise<void>
 }
 
 // =============================================================================
@@ -127,15 +127,9 @@ export interface RouterAdapter {
  */
 export interface DataFetchingAdapter {
   /** Fetch data at build time (SSG) */
-  getStaticProps?: <T>(
-    query: string,
-    variables?: Record<string, unknown>,
-  ) => Promise<T>;
+  getStaticProps?: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>
   /** Fetch data at request time (SSR) */
-  getServerSideProps?: <T>(
-    query: string,
-    variables?: Record<string, unknown>,
-  ) => Promise<T>;
+  getServerSideProps?: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>
 }
 
 // =============================================================================
@@ -147,9 +141,9 @@ export interface DataFetchingAdapter {
  */
 export interface TinaMarkdownProps {
   /** Rich text content from Tina */
-  content: unknown;
+  content: unknown
   /** Custom component overrides */
-  components?: Record<string, unknown>;
+  components?: Record<string, unknown>
 }
 
 // =============================================================================
@@ -162,37 +156,37 @@ export interface TinaMarkdownProps {
  */
 export interface FrameworkAdapterDefinition {
   /** Unique name for the adapter (e.g., 'react', 'vue', 'svelte') */
-  name: string;
+  name: string
 
   /**
    * Reactive data hook - framework-specific implementation
    * This is the core hook that connects content to the editor
    */
-  useTina: <T extends object>(props: UseTinaProps<T>) => UseTinaResult<T>;
+  useTina: <T extends object>(props: UseTinaProps<T>) => UseTinaResult<T>
 
   /**
    * Visual editing hook - click-to-edit functionality
    * Optional: enables field selection in the preview
    */
-  useVisualEditing?: (options?: VisualEditingOptions) => VisualEditingResult;
+  useVisualEditing?: (options?: VisualEditingOptions) => VisualEditingResult
 
   /**
    * Router integration for admin navigation
    * Optional: provides navigation capabilities
    */
-  router?: RouterAdapter;
+  router?: RouterAdapter
 
   /**
    * SSR/SSG data fetching helpers
    * Optional: framework-specific data fetching patterns
    */
-  dataFetching?: DataFetchingAdapter;
+  dataFetching?: DataFetchingAdapter
 
   /**
    * Framework-specific TinaMarkdown renderer
    * Optional: override the default markdown renderer
    */
-  TinaMarkdown?: unknown; // ComponentType varies by framework
+  TinaMarkdown?: unknown // ComponentType varies by framework
 }
 
 /**
@@ -201,9 +195,9 @@ export interface FrameworkAdapterDefinition {
  */
 export interface FrameworkAdapter extends FrameworkAdapterDefinition {
   /** Adapter version for compatibility checks */
-  readonly __version: string;
+  readonly __version: string
   /** Type discriminator for runtime checks */
-  readonly __type: "framework-adapter";
+  readonly __type: 'framework-adapter'
 }
 
 // =============================================================================
@@ -215,11 +209,11 @@ export interface FrameworkAdapter extends FrameworkAdapterDefinition {
  */
 export const AdapterNameSchema = z
   .string()
-  .min(1, "Adapter name cannot be empty")
+  .min(1, 'Adapter name cannot be empty')
   .regex(
     /^[a-z][a-z0-9-]*$/,
-    "Adapter name must start with a letter and contain only lowercase letters, numbers, and hyphens",
-  );
+    'Adapter name must start with a letter and contain only lowercase letters, numbers, and hyphens',
+  )
 
 /**
  * Partial schema for FrameworkAdapterDefinition
@@ -244,7 +238,7 @@ export const FrameworkAdapterDefinitionSchema = z.object({
     })
     .optional(),
   TinaMarkdown: z.unknown().optional(),
-});
+})
 
 // =============================================================================
 // Iframe Communication Protocol
@@ -255,48 +249,48 @@ export const FrameworkAdapterDefinitionSchema = z.object({
  * Protocol version for compatibility checking
  * v1.1.0 - Added branch awareness and loading/error states
  */
-export const TINA_PROTOCOL_VERSION = "1.1.0";
+export const TINA_PROTOCOL_VERSION = '1.1.0'
 
 /**
  * Message types for iframe <-> admin communication
  */
 export type TinaMessageType =
   // Connection handshake (TCP-like SYN/SYN-ACK/ACK)
-  | "tina:syn" // Site sends SYN to initiate connection
-  | "tina:syn-ack" // Admin responds with SYN-ACK
-  | "tina:ack" // Site confirms with ACK, connection established
+  | 'tina:syn' // Site sends SYN to initiate connection
+  | 'tina:syn-ack' // Admin responds with SYN-ACK
+  | 'tina:ack' // Site confirms with ACK, connection established
   // Document routing
-  | "tina:route-change" // Site notifies admin of route change
-  | "tina:document-request" // Admin requests document info for current route
-  | "tina:document-info" // Site responds with document info
+  | 'tina:route-change' // Site notifies admin of route change
+  | 'tina:document-request' // Admin requests document info for current route
+  | 'tina:document-info' // Site responds with document info
   // Form synchronization
-  | "tina:form-change" // Admin sends form changes to site
-  | "tina:form-save" // Admin notifies site of save
-  | "tina:form-reset" // Admin notifies site of reset
+  | 'tina:form-change' // Admin sends form changes to site
+  | 'tina:form-save' // Admin notifies site of save
+  | 'tina:form-reset' // Admin notifies site of reset
   // Field selection (visual editing)
-  | "tina:field-select" // Site notifies admin of field click
-  | "tina:field-focus" // Admin tells site to highlight field
-  | "tina:field-blur" // Admin tells site to remove highlight
+  | 'tina:field-select' // Site notifies admin of field click
+  | 'tina:field-focus' // Admin tells site to highlight field
+  | 'tina:field-blur' // Admin tells site to remove highlight
   // Status updates (v1.1.0)
-  | "tina:status" // Site reports loading/error states
+  | 'tina:status' // Site reports loading/error states
   // Branch management (v1.1.0)
-  | "tina:branch-switch" // Admin notifies site to switch branches
-  | "tina:branch-switched" // Site confirms branch switch complete
+  | 'tina:branch-switch' // Admin notifies site to switch branches
+  | 'tina:branch-switched' // Site confirms branch switch complete
   // Errors
-  | "tina:error"; // Error message
+  | 'tina:error' // Error message
 
 /**
  * Base message structure for all Tina messages
  */
 export interface TinaMessageBase {
   /** Message type identifier */
-  type: TinaMessageType;
+  type: TinaMessageType
   /** Protocol version for compatibility */
-  version: string;
+  version: string
   /** Unique message ID for request/response matching */
-  id: string;
+  id: string
   /** Timestamp of message creation */
-  timestamp: number;
+  timestamp: number
 }
 
 // -----------------------------------------------------------------------------
@@ -307,52 +301,52 @@ export interface TinaMessageBase {
  * SYN message - Site initiates connection
  */
 export interface TinaSynMessage extends TinaMessageBase {
-  type: "tina:syn";
+  type: 'tina:syn'
   payload: {
     /** URL of the site */
-    origin: string;
+    origin: string
     /** Current pathname */
-    pathname: string;
+    pathname: string
     /** Framework adapter name (e.g., 'react', 'vue') */
-    framework: string;
-  };
+    framework: string
+  }
 }
 
 /**
  * SYN-ACK message - Admin acknowledges and confirms
  */
 export interface TinaSynAckMessage extends TinaMessageBase {
-  type: "tina:syn-ack";
+  type: 'tina:syn-ack'
   payload: {
     /** Admin panel origin */
-    origin: string;
+    origin: string
     /** Session ID for this connection */
-    sessionId: string;
+    sessionId: string
     /** Collections with routers configured */
-    routerCollections: string[];
+    routerCollections: string[]
     /** Branch information (v1.1.0) */
     branch?: {
       /** Currently active branch */
-      current: string;
+      current: string
       /** Available branches (for UI, optional) */
-      available?: string[];
+      available?: string[]
       /** Whether branching is enabled */
-      enabled: boolean;
-    };
-  };
+      enabled: boolean
+    }
+  }
 }
 
 /**
  * ACK message - Site confirms connection
  */
 export interface TinaAckMessage extends TinaMessageBase {
-  type: "tina:ack";
+  type: 'tina:ack'
   payload: {
     /** Session ID from SYN-ACK */
-    sessionId: string;
+    sessionId: string
     /** Connection is now established */
-    connected: true;
-  };
+    connected: true
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -363,45 +357,45 @@ export interface TinaAckMessage extends TinaMessageBase {
  * Route change message - Site notifies admin of navigation
  */
 export interface TinaRouteChangeMessage extends TinaMessageBase {
-  type: "tina:route-change";
+  type: 'tina:route-change'
   payload: {
     /** New pathname */
-    pathname: string;
+    pathname: string
     /** Search params */
-    searchParams: Record<string, string>;
-  };
+    searchParams: Record<string, string>
+  }
 }
 
 /**
  * Document request - Admin asks site for document info
  */
 export interface TinaDocumentRequestMessage extends TinaMessageBase {
-  type: "tina:document-request";
+  type: 'tina:document-request'
   payload: {
     /** Current pathname to resolve */
-    pathname: string;
-  };
+    pathname: string
+  }
 }
 
 /**
  * Document info response - Site tells admin what document is loaded
  */
 export interface TinaDocumentInfoMessage extends TinaMessageBase {
-  type: "tina:document-info";
+  type: 'tina:document-info'
   payload: {
     /** Whether a document was found for this route */
-    found: boolean;
+    found: boolean
     /** Collection name (if found) */
-    collection?: string;
+    collection?: string
     /** Document slug/filename (if found) */
-    document?: string;
+    document?: string
     /** Folder path within collection (if applicable) */
-    folder?: string;
+    folder?: string
     /** GraphQL query used */
-    query?: string;
+    query?: string
     /** GraphQL variables */
-    variables?: Record<string, unknown>;
-  };
+    variables?: Record<string, unknown>
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -412,45 +406,45 @@ export interface TinaDocumentInfoMessage extends TinaMessageBase {
  * Form change message - Admin sends updates to site
  */
 export interface TinaFormChangeMessage extends TinaMessageBase {
-  type: "tina:form-change";
+  type: 'tina:form-change'
   payload: {
     /** Collection name */
-    collection: string;
+    collection: string
     /** Document identifier */
-    document: string;
+    document: string
     /** Changed form data (partial or full) */
-    data: Record<string, unknown>;
+    data: Record<string, unknown>
     /** Specific field path that changed (for targeted updates) */
-    fieldPath?: string;
-  };
+    fieldPath?: string
+  }
 }
 
 /**
  * Form save message - Admin saved the document
  */
 export interface TinaFormSaveMessage extends TinaMessageBase {
-  type: "tina:form-save";
+  type: 'tina:form-save'
   payload: {
     /** Collection name */
-    collection: string;
+    collection: string
     /** Document identifier */
-    document: string;
+    document: string
     /** Whether save was successful */
-    success: boolean;
-  };
+    success: boolean
+  }
 }
 
 /**
  * Form reset message - Admin reset the form
  */
 export interface TinaFormResetMessage extends TinaMessageBase {
-  type: "tina:form-reset";
+  type: 'tina:form-reset'
   payload: {
     /** Collection name */
-    collection: string;
+    collection: string
     /** Document identifier */
-    document: string;
-  };
+    document: string
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -461,40 +455,40 @@ export interface TinaFormResetMessage extends TinaMessageBase {
  * Field select message - Site notifies admin of field click
  */
 export interface TinaFieldSelectMessage extends TinaMessageBase {
-  type: "tina:field-select";
+  type: 'tina:field-select'
   payload: {
     /** Field path (e.g., "title", "author.name", "blocks[0].heading") */
-    fieldPath: string;
+    fieldPath: string
     /** Element bounding rect for positioning */
     rect?: {
-      top: number;
-      left: number;
-      width: number;
-      height: number;
-    };
-  };
+      top: number
+      left: number
+      width: number
+      height: number
+    }
+  }
 }
 
 /**
  * Field focus message - Admin tells site to highlight field
  */
 export interface TinaFieldFocusMessage extends TinaMessageBase {
-  type: "tina:field-focus";
+  type: 'tina:field-focus'
   payload: {
     /** Field path to highlight */
-    fieldPath: string;
-  };
+    fieldPath: string
+  }
 }
 
 /**
  * Field blur message - Admin tells site to remove highlight
  */
 export interface TinaFieldBlurMessage extends TinaMessageBase {
-  type: "tina:field-blur";
+  type: 'tina:field-blur'
   payload: {
     /** Field path to un-highlight */
-    fieldPath: string;
-  };
+    fieldPath: string
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -505,39 +499,39 @@ export interface TinaFieldBlurMessage extends TinaMessageBase {
  * Status codes for site status updates
  */
 export type TinaStatusCode =
-  | "idle" // No pending operations
-  | "loading" // Data is being fetched
-  | "error" // An error occurred
-  | "stale"; // Data may be out of date
+  | 'idle' // No pending operations
+  | 'loading' // Data is being fetched
+  | 'error' // An error occurred
+  | 'stale' // Data may be out of date
 
 /**
  * Status message - Site reports its current state
  * This allows the admin to show loading spinners, error messages, etc.
  */
 export interface TinaStatusMessage extends TinaMessageBase {
-  type: "tina:status";
+  type: 'tina:status'
   payload: {
     /** Current status code */
-    status: TinaStatusCode;
+    status: TinaStatusCode
     /** Whether data is currently loading */
-    isLoading: boolean;
+    isLoading: boolean
     /** Whether there's an error */
-    isError: boolean;
+    isError: boolean
     /** Error details (if isError is true) */
     error?: {
       /** Error message */
-      message: string;
+      message: string
       /** Error code (e.g., 'NETWORK_ERROR', 'NOT_FOUND') */
-      code?: string;
+      code?: string
       /** Whether the error is recoverable */
-      recoverable?: boolean;
-    };
+      recoverable?: boolean
+    }
     /** Document context (what document this status applies to) */
     document?: {
-      collection: string;
-      relativePath: string;
-    };
-  };
+      collection: string
+      relativePath: string
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -549,30 +543,30 @@ export interface TinaStatusMessage extends TinaMessageBase {
  * The site should refetch its data from the new branch
  */
 export interface TinaBranchSwitchMessage extends TinaMessageBase {
-  type: "tina:branch-switch";
+  type: 'tina:branch-switch'
   payload: {
     /** Target branch to switch to */
-    branch: string;
+    branch: string
     /** Previous branch (for potential rollback) */
-    previousBranch?: string;
+    previousBranch?: string
     /** Whether to reload the page (vs. just refetch data) */
-    reload?: boolean;
-  };
+    reload?: boolean
+  }
 }
 
 /**
  * Branch switched confirmation - Site confirms branch switch complete
  */
 export interface TinaBranchSwitchedMessage extends TinaMessageBase {
-  type: "tina:branch-switched";
+  type: 'tina:branch-switched'
   payload: {
     /** The branch now active */
-    branch: string;
+    branch: string
     /** Whether the switch was successful */
-    success: boolean;
+    success: boolean
     /** Error message if switch failed */
-    error?: string;
-  };
+    error?: string
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -583,15 +577,15 @@ export interface TinaBranchSwitchedMessage extends TinaMessageBase {
  * Error message
  */
 export interface TinaErrorMessage extends TinaMessageBase {
-  type: "tina:error";
+  type: 'tina:error'
   payload: {
     /** Error code */
-    code: string;
+    code: string
     /** Human-readable error message */
-    message: string;
+    message: string
     /** Related message ID (if error is response to a request) */
-    relatedMessageId?: string;
-  };
+    relatedMessageId?: string
+  }
 }
 
 /**
@@ -613,38 +607,38 @@ export type TinaMessage =
   | TinaStatusMessage
   | TinaBranchSwitchMessage
   | TinaBranchSwitchedMessage
-  | TinaErrorMessage;
+  | TinaErrorMessage
 
 /**
  * Connection state for the iframe communication
  */
 export type TinaConnectionState =
-  | "disconnected" // No connection
-  | "connecting" // SYN sent, waiting for SYN-ACK
-  | "confirming" // SYN-ACK received, sending ACK
-  | "connected" // Connection established
-  | "error"; // Connection failed
+  | 'disconnected' // No connection
+  | 'connecting' // SYN sent, waiting for SYN-ACK
+  | 'confirming' // SYN-ACK received, sending ACK
+  | 'connected' // Connection established
+  | 'error' // Connection failed
 
 /**
  * Connection info maintained by both sides
  */
 export interface TinaConnectionInfo {
   /** Current connection state */
-  state: TinaConnectionState;
+  state: TinaConnectionState
   /** Session ID (set after SYN-ACK) */
-  sessionId: string | null;
+  sessionId: string | null
   /** Remote origin */
-  remoteOrigin: string | null;
+  remoteOrigin: string | null
   /** Last activity timestamp */
-  lastActivity: number;
+  lastActivity: number
   /** Number of retry attempts */
-  retryCount: number;
+  retryCount: number
   /** Branch info from admin (v1.1.0) */
   branch?: {
-    current: string;
-    available?: string[];
-    enabled: boolean;
-  };
+    current: string
+    available?: string[]
+    enabled: boolean
+  }
 }
 
 // =============================================================================
@@ -655,7 +649,7 @@ export interface TinaConnectionInfo {
  * Generate a unique message ID
  */
 export function generateMessageId(): string {
-  return `tina_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  return `tina_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
 }
 
 /**
@@ -678,20 +672,20 @@ export function createMessageBase<T extends TinaMessageType>(
     version: TINA_PROTOCOL_VERSION,
     id: generateMessageId(),
     timestamp: Date.now(),
-  };
+  }
 }
 
 /**
  * Type guard to check if a message is a Tina message
  */
 export function isTinaMessage(data: unknown): data is TinaMessage {
-  if (typeof data !== "object" || data === null) return false;
-  const msg = data as Record<string, unknown>;
+  if (typeof data !== 'object' || data === null) return false
+  const msg = data as Record<string, unknown>
   return (
-    typeof msg.type === "string" &&
-    msg.type.startsWith("tina:") &&
-    typeof msg.version === "string" &&
-    typeof msg.id === "string" &&
-    typeof msg.timestamp === "number"
-  );
+    typeof msg.type === 'string' &&
+    msg.type.startsWith('tina:') &&
+    typeof msg.version === 'string' &&
+    typeof msg.id === 'string' &&
+    typeof msg.timestamp === 'number'
+  )
 }

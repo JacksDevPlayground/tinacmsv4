@@ -7,16 +7,10 @@
  * corresponding document when the user navigates in the preview.
  */
 
-import { useState, useEffect, useRef } from "react";
-import { useIframeConnection, type IframeConnectionOptions } from "tinacms";
-import type { TinaConnectionState, CollectionRouter } from "@tinacms/core";
-import {
-  Loader2,
-  AlertCircle,
-  ExternalLink,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+import type { CollectionRouter, TinaConnectionState } from '@tinacms/core'
+import { AlertCircle, ExternalLink, Loader2, Wifi, WifiOff } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { type IframeConnectionOptions, useIframeConnection } from 'tinacms'
 
 // ============================================================================
 // Types
@@ -27,36 +21,36 @@ import {
  * (doesn't require full Collection type with fields)
  */
 export interface VisualEditorCollection {
-  name: string;
-  label?: string;
-  path?: string;
-  format?: string;
+  name: string
+  label?: string
+  path?: string
+  format?: string
   ui?: {
-    router?: CollectionRouter;
-  };
+    router?: CollectionRouter
+  }
 }
 
 export interface VisualEditorPreviewProps {
   /** URL of the site to preview */
-  previewUrl: string;
+  previewUrl: string
   /** Collections with router configurations */
-  collections: VisualEditorCollection[];
+  collections: VisualEditorCollection[]
   /** Callback when a document is identified from the route */
   onDocumentSelect?: (info: {
-    collection: string;
-    document: string;
-    folder?: string;
-  }) => void;
+    collection: string
+    document: string
+    folder?: string
+  }) => void
   /** Callback when a field is clicked in the preview */
-  onFieldSelect?: (fieldPath: string) => void;
+  onFieldSelect?: (fieldPath: string) => void
   /** Callback when form data should be synced to preview */
-  formData?: Record<string, unknown>;
+  formData?: Record<string, unknown>
   /** Version number that increments on save to force sync */
-  formDataVersion?: number;
+  formDataVersion?: number
   /** Current collection being edited */
-  currentCollection?: string;
+  currentCollection?: string
   /** Current document being edited */
-  currentDocument?: string;
+  currentDocument?: string
 }
 
 // ============================================================================
@@ -67,8 +61,8 @@ function ConnectionStatus({
   state,
   currentPath,
 }: {
-  state: TinaConnectionState;
-  currentPath: string | null;
+  state: TinaConnectionState
+  currentPath: string | null
 }) {
   const statusConfig: Record<
     TinaConnectionState,
@@ -76,32 +70,36 @@ function ConnectionStatus({
   > = {
     disconnected: {
       icon: <WifiOff className="w-3 h-3" />,
-      label: "Disconnected",
-      color: "text-gray-400",
+      label: 'Disconnected',
+      color: 'text-gray-400',
     },
     connecting: {
       icon: <Loader2 className="w-3 h-3 animate-spin" />,
-      label: "Connecting...",
-      color: "text-amber-500",
+      label: 'Connecting...',
+      color: 'text-amber-500',
     },
     confirming: {
       icon: <Loader2 className="w-3 h-3 animate-spin" />,
-      label: "Confirming...",
-      color: "text-amber-500",
+      label: 'Confirming...',
+      color: 'text-amber-500',
     },
     connected: {
       icon: <Wifi className="w-3 h-3" />,
-      label: "Connected",
-      color: "text-green-500",
+      label: 'Connected',
+      color: 'text-green-500',
     },
     error: {
       icon: <AlertCircle className="w-3 h-3" />,
-      label: "Error",
-      color: "text-red-500",
+      label: 'Error',
+      color: 'text-red-500',
     },
-  };
+  }
 
-  const config = statusConfig[state];
+  const config = statusConfig[state]
+
+  if (!config) {
+    return null
+  }
 
   return (
     <div className="flex items-center gap-2 text-xs">
@@ -109,13 +107,13 @@ function ConnectionStatus({
         {config.icon}
         <span>{config.label}</span>
       </div>
-      {state === "connected" && currentPath && (
+      {state === 'connected' && currentPath && (
         <span className="text-gray-400 truncate max-w-48" title={currentPath}>
           {currentPath}
         </span>
       )}
     </div>
-  );
+  )
 }
 
 // ============================================================================
@@ -132,20 +130,21 @@ export function VisualEditorPreview({
   currentCollection,
   currentDocument,
 }: VisualEditorPreviewProps) {
-  const [url, setUrl] = useState(previewUrl);
+  const [url, setUrl] = useState(previewUrl)
 
   // Track the last navigated document to avoid duplicate navigations
   const lastNavigatedRef = useRef<{
-    collection: string;
-    document: string;
-  } | null>(null);
+    collection: string
+    document: string
+  } | null>(null)
 
   // Build collection options for the hook
-  const collectionOptions: IframeConnectionOptions["collections"] =
-    collections.map((col) => ({
+  const collectionOptions: IframeConnectionOptions['collections'] = collections.map(
+    (col: VisualEditorCollection) => ({
       name: col.name,
       router: col.ui?.router,
-    }));
+    }),
+  )
 
   // Use the iframe connection hook
   const {
@@ -161,133 +160,121 @@ export function VisualEditorPreview({
     requestDocumentInfo,
   } = useIframeConnection({
     collections: collectionOptions,
-    onDocumentIdentified: (info) => {
-      console.log("[VisualEditor] Document identified:", info);
+    onDocumentIdentified: (info: { collection: string; document: string; folder?: string }) => {
+      console.log('[VisualEditor] Document identified:', info)
       // Update lastNavigatedRef when document is identified from preview navigation
       lastNavigatedRef.current = {
         collection: info.collection,
         document: info.document,
-      };
-      onDocumentSelect?.(info);
+      }
+      onDocumentSelect?.(info)
     },
-    onFieldSelect: (fieldPath, rect) => {
-      console.log("[VisualEditor] Field selected:", fieldPath, rect);
-      onFieldSelect?.(fieldPath);
+    onFieldSelect: (
+      fieldPath: string,
+      rect?: { top: number; left: number; width: number; height: number },
+    ) => {
+      console.log('[VisualEditor] Field selected:', fieldPath, rect)
+      onFieldSelect?.(fieldPath)
     },
-    onRouteChange: (pathname, searchParams) => {
-      console.log("[VisualEditor] Route changed:", pathname, searchParams);
+    onRouteChange: (pathname: string, searchParams: Record<string, string>) => {
+      console.log('[VisualEditor] Route changed:', pathname, searchParams)
     },
-    onConnectionChange: (state) => {
-      console.log("[VisualEditor] Connection state:", state);
+    onConnectionChange: (state: TinaConnectionState) => {
+      console.log('[VisualEditor] Connection state:', state)
     },
-  });
+  })
 
   // Navigate iframe when current document changes (from admin selection)
   useEffect(() => {
     if (!currentCollection || !currentDocument) {
-      lastNavigatedRef.current = null;
-      return;
+      lastNavigatedRef.current = null
+      return
     }
 
     // Check if this is a new document selection (not from iframe navigation)
     const isSameAsLastNavigated =
       lastNavigatedRef.current?.collection === currentCollection &&
-      lastNavigatedRef.current?.document === currentDocument;
+      lastNavigatedRef.current?.document === currentDocument
 
     if (isSameAsLastNavigated) {
-      return; // Don't navigate if we just came from iframe
+      return // Don't navigate if we just came from iframe
     }
 
     // Find the collection with router
-    const collection = collections.find((c) => c.name === currentCollection);
+    const collection = collections.find((c) => c.name === currentCollection)
     if (!collection?.ui?.router) {
-      console.log(
-        "[VisualEditor] No router for collection:",
-        currentCollection,
-      );
-      return;
+      console.log('[VisualEditor] No router for collection:', currentCollection)
+      return
     }
 
     // Parse document path for folder structure
-    const lastSlashIndex = currentDocument.lastIndexOf("/");
-    const folder =
-      lastSlashIndex > 0
-        ? currentDocument.substring(0, lastSlashIndex)
-        : undefined;
+    const lastSlashIndex = currentDocument.lastIndexOf('/')
+    const folder = lastSlashIndex > 0 ? currentDocument.substring(0, lastSlashIndex) : undefined
     const docName =
-      lastSlashIndex > 0
-        ? currentDocument.substring(lastSlashIndex + 1)
-        : currentDocument;
+      lastSlashIndex > 0 ? currentDocument.substring(lastSlashIndex + 1) : currentDocument
 
     // Build the preview URL using router (Document → URL mode)
     const result = collection.ui.router({
       document: docName,
       collection: currentCollection,
       folder,
-    });
+    })
 
     // Extract path from result (can be string or { path: string })
-    const previewPath = typeof result === "string" ? result : result?.path;
+    const previewPath = typeof result === 'string' ? result : result?.path
 
     if (previewPath) {
-      console.log("[VisualEditor] Navigating to:", previewPath);
+      console.log('[VisualEditor] Navigating to:', previewPath)
       lastNavigatedRef.current = {
         collection: currentCollection,
         document: currentDocument,
-      };
+      }
 
       // Build full URL and navigate
       try {
-        const targetUrl = new URL(previewPath, previewUrl);
-        setUrl(targetUrl.toString());
+        const targetUrl = new URL(previewPath, previewUrl)
+        setUrl(targetUrl.toString())
       } catch {
         // If previewPath is already a full URL or relative path issue
-        const targetUrl = previewUrl.replace(/\/$/, "") + previewPath;
-        setUrl(targetUrl);
+        const targetUrl = previewUrl.replace(/\/$/, '') + previewPath
+        setUrl(targetUrl)
       }
     }
-  }, [currentCollection, currentDocument, collections, previewUrl]);
+  }, [currentCollection, currentDocument, collections, previewUrl])
 
   // Sync form data changes to the iframe
   // Use JSON serialization to detect actual content changes, not just reference changes
   // Also use formDataVersion to force sync after save
-  const formDataJson = formData ? JSON.stringify(formData) : null;
+  const formDataJson = formData ? JSON.stringify(formData) : null
   const lastSyncedRef = useRef<{
-    json: string | null;
-    version: number | undefined;
+    json: string | null
+    version: number | undefined
   }>({
     json: null,
     version: undefined,
-  });
+  })
 
   useEffect(() => {
-    if (
-      connectionState === "connected" &&
-      formData &&
-      currentCollection &&
-      currentDocument
-    ) {
+    if (connectionState === 'connected' && formData && currentCollection && currentDocument) {
       // Force sync if version changed (after save) or if content changed
       const shouldSync =
         formDataJson !== lastSyncedRef.current.json ||
-        formDataVersion !== lastSyncedRef.current.version;
+        formDataVersion !== lastSyncedRef.current.version
 
       if (shouldSync) {
-        console.log("[VisualEditor] Sending form change:", {
+        console.log('[VisualEditor] Sending form change:', {
           collection: currentCollection,
           document: currentDocument,
           formData,
           version: formDataVersion,
           reason:
-            formDataVersion !== lastSyncedRef.current.version
-              ? "version_change"
-              : "content_change",
-        });
-        sendFormChange(currentCollection, currentDocument, formData);
+            formDataVersion !== lastSyncedRef.current.version ? 'version_change' : 'content_change',
+        })
+        sendFormChange(currentCollection, currentDocument, formData)
         lastSyncedRef.current = {
           json: formDataJson,
           version: formDataVersion,
-        };
+        }
       }
     }
   }, [
@@ -298,14 +285,14 @@ export function VisualEditorPreview({
     currentCollection,
     currentDocument,
     sendFormChange,
-  ]);
+  ])
 
   const handleOpenExternal = () => {
-    window.open(url, "_blank");
-  };
+    window.open(url, '_blank')
+  }
 
   // Check if any collection has a router configured
-  const hasRouterCollections = collections.some((col) => col.ui?.router);
+  const hasRouterCollections = collections.some((col) => col.ui?.router)
 
   return (
     <div className="flex flex-col h-full w-full">
@@ -322,30 +309,26 @@ export function VisualEditorPreview({
             />
 
             {/* Connection overlay when not connected */}
-            {connectionState !== "connected" && (
+            {connectionState !== 'connected' && (
               <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
                 <div className="text-center p-6">
-                  {connectionState === "connecting" ||
-                  connectionState === "confirming" ? (
+                  {connectionState === 'connecting' || connectionState === 'confirming' ? (
                     <>
                       <Loader2 className="w-8 h-8 mx-auto mb-3 text-orange-500 animate-spin" />
                       <h3 className="text-sm font-medium text-gray-700 mb-1">
                         Connecting to preview...
                       </h3>
-                      <p className="text-xs text-gray-500">
-                        Waiting for the site to respond
-                      </p>
+                      <p className="text-xs text-gray-500">Waiting for the site to respond</p>
                     </>
-                  ) : connectionState === "error" ? (
+                  ) : connectionState === 'error' ? (
                     <>
                       <AlertCircle className="w-8 h-8 mx-auto mb-3 text-red-500" />
-                      <h3 className="text-sm font-medium text-gray-700 mb-1">
-                        Connection failed
-                      </h3>
+                      <h3 className="text-sm font-medium text-gray-700 mb-1">Connection failed</h3>
                       <p className="text-xs text-gray-500 mb-3">
                         Make sure your site uses the useTina hook
                       </p>
                       <button
+                        type="button"
                         onClick={() => navigate(url)}
                         className="px-3 py-1.5 text-xs bg-orange-500 text-white rounded hover:bg-orange-600"
                       >
@@ -355,12 +338,8 @@ export function VisualEditorPreview({
                   ) : (
                     <>
                       <WifiOff className="w-8 h-8 mx-auto mb-3 text-gray-400" />
-                      <h3 className="text-sm font-medium text-gray-700 mb-1">
-                        Not connected
-                      </h3>
-                      <p className="text-xs text-gray-500">
-                        Navigate to a page with useTina hook
-                      </p>
+                      <h3 className="text-sm font-medium text-gray-700 mb-1">Not connected</h3>
+                      <p className="text-xs text-gray-500">Navigate to a page with useTina hook</p>
                     </>
                   )}
                 </div>
@@ -370,11 +349,9 @@ export function VisualEditorPreview({
 
           {/* Minimal status bar at bottom */}
           <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50 border-t border-gray-200">
-            <ConnectionStatus
-              state={connectionState}
-              currentPath={currentPath}
-            />
+            <ConnectionStatus state={connectionState} currentPath={currentPath} />
             <button
+              type="button"
               onClick={handleOpenExternal}
               className="p-1 text-gray-400 hover:text-gray-600 rounded"
               title="Open in new tab"
@@ -406,30 +383,23 @@ export function VisualEditorPreview({
                 d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
               />
             </svg>
-            <h3 className="text-lg font-semibold text-gray-600 mb-2">
-              Visual Editing
-            </h3>
+            <h3 className="text-lg font-semibold text-gray-600 mb-2">Visual Editing</h3>
             <p className="text-sm text-gray-400 mb-4">
-              To enable visual editing, add a router function to your
-              collection's UI configuration.
+              To enable visual editing, add a router function to your collection's UI configuration.
             </p>
             <div className="text-left bg-gray-50 rounded-lg p-4 text-xs font-mono text-gray-600">
-              <div className="text-gray-400 mb-1">// tina/config.ts</div>
-              <div>ui: {"{"}</div>
-              <div className="pl-4">router: {"({ pathname }) => {"}</div>
-              <div className="pl-8">
-                const match = pathname.match(/^\\/posts\\/(.+)$/);
-              </div>
-              <div className="pl-8">
-                if (match) return {"{ document: match[1] }"};
-              </div>
+              <div className="text-gray-400 mb-1">{'// tina/config.ts'}</div>
+              <div>ui: {'{'}</div>
+              <div className="pl-4">router: {'({ pathname }) => {'}</div>
+              <div className="pl-8">const match = pathname.match(/^\\/posts\\/(.+)$/);</div>
+              <div className="pl-8">if (match) return {'{ document: match[1] }'};</div>
               <div className="pl-8">return null;</div>
-              <div className="pl-4">{"}"}</div>
-              <div>{"}"}</div>
+              <div className="pl-4">{'}'}</div>
+              <div>{'}'}</div>
             </div>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }

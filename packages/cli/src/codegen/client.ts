@@ -1,6 +1,6 @@
-import type { TinaConfig, Field } from "@tinacms/core";
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Collection, Field, TinaConfig } from '@tinacms/core'
 
 /**
  * Generate TypeScript client for querying TinaCMS data
@@ -8,54 +8,54 @@ import { join } from "node:path";
 export async function generateClient(
   config: TinaConfig,
   outputDir: string,
-  host: string = "localhost",
-  port: number = 4001,
+  host = 'localhost',
+  port = 4001,
 ): Promise<void> {
-  const queries = generateQueries(config);
-  const clientCode = generateClientCode(config, queries, host, port);
-  const typesCode = generateTypesCode(config);
-  const queriesTS = generateQueriesTS(queries);
-  const queriesGraphQL = generateQueriesGraphQL(config, queries);
+  const queries = generateQueries(config)
+  const clientCode = generateClientCode(config, queries, host, port)
+  const typesCode = generateTypesCode(config)
+  const queriesTS = generateQueriesTS(queries)
+  const queriesGraphQL = generateQueriesGraphQL(config, queries)
 
-  await mkdir(outputDir, { recursive: true });
+  await mkdir(outputDir, { recursive: true })
 
   await Promise.all([
-    Bun.write(join(outputDir, "client.ts"), clientCode),
-    Bun.write(join(outputDir, "types.ts"), typesCode),
-    Bun.write(join(outputDir, "queries.ts"), queriesTS),
-    Bun.write(join(outputDir, "queries.graphql"), queriesGraphQL),
-  ]);
+    Bun.write(join(outputDir, 'client.ts'), clientCode),
+    Bun.write(join(outputDir, 'types.ts'), typesCode),
+    Bun.write(join(outputDir, 'queries.ts'), queriesTS),
+    Bun.write(join(outputDir, 'queries.graphql'), queriesGraphQL),
+  ])
 }
 
 interface GeneratedQuery {
-  name: string;
-  operationName: string;
-  query: string;
-  variablesType: string;
-  resultType: string;
-  collectionName: string;
+  name: string
+  operationName: string
+  query: string
+  variablesType: string
+  resultType: string
+  collectionName: string
 }
 
 function pascalCase(str: string): string {
   return str
     .split(/[-_\s]/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join("");
+    .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join('')
 }
 
 function generateQueries(config: TinaConfig): GeneratedQuery[] {
-  const queries: GeneratedQuery[] = [];
+  const queries: GeneratedQuery[] = []
 
   for (const collection of config.collections) {
-    const typeName = pascalCase(collection.name);
-    const fieldNames = collection.fields.map((f) => f.name).join("\n    ");
+    const typeName = pascalCase(collection.name)
+    const fieldNames = collection.fields.map((f: Field) => f.name).join('\n    ')
 
     // Single document query
     queries.push({
       name: `${typeName}Query`,
       operationName: `Get${typeName}`,
       collectionName: collection.name,
-      variablesType: `{ relativePath: string }`,
+      variablesType: '{ relativePath: string }',
       resultType: `{ get${typeName}: ${typeName} }`,
       query: `query Get${typeName}($relativePath: String!) {
   get${typeName}(relativePath: $relativePath) {
@@ -69,18 +69,16 @@ function generateQueries(config: TinaConfig): GeneratedQuery[] {
     ${fieldNames}
   }
 }`,
-    });
+    })
 
     // Connection query - fields need deeper indentation inside node
-    const connectionFieldNames = collection.fields
-      .map((f) => f.name)
-      .join("\n        ");
+    const connectionFieldNames = collection.fields.map((f: Field) => f.name).join('\n        ')
 
     queries.push({
       name: `${typeName}ConnectionQuery`,
       operationName: `Get${typeName}Connection`,
       collectionName: collection.name,
-      variablesType: `{ first?: number; after?: string }`,
+      variablesType: '{ first?: number; after?: string }',
       resultType: `{ get${typeName}Connection: ${typeName}Connection }`,
       query: `query Get${typeName}Connection($first: Int, $after: String) {
   get${typeName}Connection(first: $first, after: $after) {
@@ -106,45 +104,40 @@ function generateQueries(config: TinaConfig): GeneratedQuery[] {
     }
   }
 }`,
-    });
+    })
   }
 
-  return queries;
+  return queries
 }
 
-function generateQueriesGraphQL(
-  config: TinaConfig,
-  queries: GeneratedQuery[],
-): string {
+function generateQueriesGraphQL(config: TinaConfig, queries: GeneratedQuery[]): string {
   // Group queries by collection
-  const collections = config.collections;
+  const collections = config.collections
 
-  const sections = collections.map((collection) => {
-    const typeName = pascalCase(collection.name);
+  const sections = collections.map((collection: Collection) => {
+    const typeName = pascalCase(collection.name)
     const collectionQueries = queries.filter(
-      (q) => q.collectionName === collection.name,
-    );
+      (q: GeneratedQuery) => q.collectionName === collection.name,
+    )
 
-    const queryStrings = collectionQueries.map((q) => q.query).join("\n\n");
+    const queryStrings = collectionQueries.map((q: GeneratedQuery) => q.query).join('\n\n')
 
     return `# =============================================================================
 # ${collection.label || typeName}
 # =============================================================================
 
-${queryStrings}`;
-  });
+${queryStrings}`
+  })
 
   return `# TinaCMS GraphQL Queries
 # Auto-generated - do not edit
 
-${sections.join("\n\n")}
-`;
+${sections.join('\n\n')}
+`
 }
 
 function generateQueriesTS(queries: GeneratedQuery[]): string {
-  const queryExports = queries
-    .map((q) => `export const ${q.name} = \`${q.query}\`;`)
-    .join("\n\n");
+  const queryExports = queries.map((q) => `export const ${q.name} = \`${q.query}\`;`).join('\n\n')
 
   return `/**
  * TinaCMS GraphQL Queries
@@ -154,50 +147,50 @@ function generateQueriesTS(queries: GeneratedQuery[]): string {
  */
 
 ${queryExports}
-`;
+`
 }
 
 function getTypeScriptType(field: Field): string {
   switch (field.type) {
-    case "string":
-      return "string";
-    case "number":
-      return "number";
-    case "boolean":
-      return "boolean";
-    case "datetime":
-      return "string";
-    case "reference":
-      return "string";
-    case "image":
-      return "string";
-    case "rich-text":
-      return "any"; // TODO: proper rich-text type
-    case "object":
-      return "Record<string, unknown>";
-    case "array":
-      const itemField = (field as any).itemField;
-      if (itemField) {
-        return `${getTypeScriptType(itemField)}[]`;
+    case 'string':
+      return 'string'
+    case 'number':
+      return 'number'
+    case 'boolean':
+      return 'boolean'
+    case 'datetime':
+      return 'string'
+    case 'reference':
+      return 'string'
+    case 'image':
+      return 'string'
+    case 'rich-text':
+      return 'any' // TODO: proper rich-text type
+    case 'object':
+      return 'Record<string, unknown>'
+    case 'array': {
+      if ('itemField' in field && field.itemField) {
+        return `${getTypeScriptType(field.itemField)}[]`
       }
-      return "unknown[]";
+      return 'unknown[]'
+    }
     default:
-      return "unknown";
+      return 'unknown'
   }
 }
 
 function generateTypesCode(config: TinaConfig): string {
-  const collections = config.collections;
+  const collections = config.collections
 
-  const types = collections.map((collection) => {
-    const typeName = pascalCase(collection.name);
+  const types = collections.map((collection: Collection) => {
+    const typeName = pascalCase(collection.name)
     const fields = collection.fields
-      .map((field) => {
-        const optional = field.required ? "" : "?";
-        const tsType = getTypeScriptType(field);
-        return `  ${field.name}${optional}: ${tsType};`;
+      .map((field: Field) => {
+        const optional = field.required ? '' : '?'
+        const tsType = getTypeScriptType(field)
+        return `  ${field.name}${optional}: ${tsType};`
       })
-      .join("\n");
+      .join('\n')
 
     return `
 // =============================================================================
@@ -259,16 +252,16 @@ export interface ${typeName}ConnectionClientProps {
   data: ${typeName}ConnectionQueryResult;
   query: string;
   variables: ${typeName}ConnectionQueryVariables;
-}`;
-  });
+}`
+  })
 
   return `/**
  * TinaCMS Types
  * Auto-generated - do not edit
  */
 
-${types.join("\n")}
-`;
+${types.join('\n')}
+`
 }
 
 function generateClientCode(
@@ -277,15 +270,15 @@ function generateClientCode(
   host: string,
   port: number,
 ): string {
-  const collections = config.collections;
+  const collections = config.collections
 
   // Generate query imports
-  const queryImports = queries.map((q) => q.name).join(", ");
+  const queryImports = queries.map((q: GeneratedQuery) => q.name).join(', ')
 
-  const queryMethods = collections.map((collection) => {
-    const typeName = pascalCase(collection.name);
-    const methodName = `get${typeName}`;
-    const connectionMethod = `get${typeName}Connection`;
+  const queryMethods = collections.map((collection: Collection) => {
+    const typeName = pascalCase(collection.name)
+    const methodName = `get${typeName}`
+    const connectionMethod = `get${typeName}Connection`
 
     return `
   /**
@@ -305,15 +298,15 @@ function generateClientCode(
       { first: args?.first, after: args?.after }
     );
     return result.get${typeName}Connection;
-  }`;
-  });
+  }`
+  })
 
   const typeImports = collections
-    .map((c) => {
-      const name = pascalCase(c.name);
-      return `${name}, ${name}Connection, ${name}QueryResult, ${name}ConnectionQueryResult`;
+    .map((c: Collection) => {
+      const name = pascalCase(c.name)
+      return `${name}, ${name}Connection, ${name}QueryResult, ${name}ConnectionQueryResult`
     })
-    .join(", ");
+    .join(', ')
 
   return `/**
  * TinaCMS Client
@@ -376,11 +369,15 @@ export class TinaClient {
 
     const json = await res.json();
     if (json.errors) {
-      throw new Error(json.errors.map((e: any) => e.message).join("\\n"));
+      throw new Error(
+        json.errors
+          .map((e: { message: string }) => e.message)
+          .join("\\n")
+      );
     }
     return json.data;
   }
-${queryMethods.join("\n")}
+${queryMethods.join('\n')}
 }
 
 // =============================================================================
@@ -420,5 +417,5 @@ export function createClient(config: TinaClientConfig): TinaClient {
 
 // Default client instance for convenience (uses local dev URL)
 export const client = createLocalClient();
-`;
+`
 }

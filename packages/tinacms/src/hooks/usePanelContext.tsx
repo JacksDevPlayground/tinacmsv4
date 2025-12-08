@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useCallback } from "react";
-import type { ObjectField } from "@tinacms/core";
-import type { NavigationSegment } from "../store/navigation";
-import { useTinaStore } from "../store";
+import type { ObjectField } from '@tinacms/core'
+import type React from 'react'
+import { createContext, useCallback, useContext } from 'react'
+import { useTinaStore } from '../store'
+import type { NavigationSegment } from '../store/navigation'
 
 /**
  * Panel context value - provides navigation functions that work
@@ -9,19 +10,19 @@ import { useTinaStore } from "../store";
  */
 interface PanelContextValue {
   /** Whether we're currently inside a panel */
-  isInPanel: boolean;
+  isInPanel: boolean
   /** Navigate into a nested field (uses main or panel navigation based on context) */
-  navigateInto: (segment: NavigationSegment) => void;
+  navigateInto: (segment: NavigationSegment) => void
   /** Open a side panel for an object field (only works outside panels) */
   openPanel: (
     field: ObjectField,
     fieldPath: string,
     value: Record<string, unknown>,
     onChange: (value: Record<string, unknown>) => void,
-  ) => void;
+  ) => void
 }
 
-const PanelContext = createContext<PanelContextValue | null>(null);
+const PanelContext = createContext<PanelContextValue | null>(null)
 
 /**
  * Hook to get panel-aware navigation functions
@@ -29,15 +30,15 @@ const PanelContext = createContext<PanelContextValue | null>(null);
  * If outside a panel, navigation goes in the main form
  */
 export function usePanelNavigation() {
-  const context = useContext(PanelContext);
+  const context = useContext(PanelContext)
 
   // Get store navigation functions
-  const mainNavigateInto = useTinaStore((state) => state.navigateInto);
-  const mainOpenPanel = useTinaStore((state) => state.openPanel);
+  const mainNavigateInto = useTinaStore((state) => state.navigateInto)
+  const mainOpenPanel = useTinaStore((state) => state.openPanel)
 
   // If we have context, use it (we're in a panel)
   if (context) {
-    return context;
+    return context
   }
 
   // Otherwise use main navigation
@@ -45,11 +46,11 @@ export function usePanelNavigation() {
     isInPanel: false,
     navigateInto: mainNavigateInto,
     openPanel: mainOpenPanel,
-  };
+  }
 }
 
 interface PanelContextProviderProps {
-  children: React.ReactNode;
+  children: React.ReactNode
 }
 
 /**
@@ -57,15 +58,15 @@ interface PanelContextProviderProps {
  * This makes nested field plugins use panel navigation instead of main navigation
  */
 export function PanelContextProvider({ children }: PanelContextProviderProps) {
-  const panelNavigateInto = useTinaStore((state) => state.panelNavigateInto);
+  const panelNavigateInto = useTinaStore((state) => state.panelNavigateInto)
 
   // When inside a panel, navigateInto uses panel navigation
   const navigateInto = useCallback(
     (segment: NavigationSegment) => {
-      panelNavigateInto(segment);
+      panelNavigateInto(segment)
     },
     [panelNavigateInto],
-  );
+  )
 
   // When inside a panel, openPanel navigates within the panel instead of opening a new one
   // This allows deep nesting with panel display type
@@ -81,20 +82,18 @@ export function PanelContextProvider({ children }: PanelContextProviderProps) {
         name: field.name,
         label: field.label || field.name,
         field: field,
-      });
+      })
     },
     [panelNavigateInto],
-  );
+  )
 
   const value: PanelContextValue = {
     isInPanel: true,
     navigateInto,
     openPanel,
-  };
+  }
 
-  return (
-    <PanelContext.Provider value={value}>{children}</PanelContext.Provider>
-  );
+  return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>
 }
 
-export { PanelContext };
+export { PanelContext }

@@ -1,27 +1,27 @@
-import { StateCreator } from "zustand";
-import type { MediaItem } from "../types";
+import type { StateCreator } from 'zustand'
+import type { MediaItem } from '../types'
 
 export interface MediaSlice {
-  items: MediaItem[];
-  selectedItems: string[];
-  currentDirectory: string;
-  isLoading: boolean;
+  items: MediaItem[]
+  selectedItems: string[]
+  currentDirectory: string
+  isLoading: boolean
 
   // Actions
-  setMediaItems: (items: MediaItem[]) => void;
-  addMediaItem: (item: MediaItem) => void;
-  removeMediaItem: (itemId: string) => void;
-  selectMediaItem: (itemId: string) => void;
-  deselectMediaItem: (itemId: string) => void;
-  clearSelection: () => void;
-  setCurrentDirectory: (directory: string) => void;
-  setLoading: (isLoading: boolean) => void;
+  setMediaItems: (items: MediaItem[]) => void
+  addMediaItem: (item: MediaItem) => void
+  removeMediaItem: (itemId: string) => void
+  selectMediaItem: (itemId: string) => void
+  deselectMediaItem: (itemId: string) => void
+  clearSelection: () => void
+  setCurrentDirectory: (directory: string) => void
+  setLoading: (isLoading: boolean) => void
 }
 
 export const createMediaSlice: StateCreator<MediaSlice> = (set) => ({
   items: [],
   selectedItems: [],
-  currentDirectory: "/",
+  currentDirectory: '/',
   isLoading: false,
 
   setMediaItems: (items: MediaItem[]) => set({ items }),
@@ -51,8 +51,7 @@ export const createMediaSlice: StateCreator<MediaSlice> = (set) => ({
 
   clearSelection: () => set({ selectedItems: [] }),
 
-  setCurrentDirectory: (directory: string) =>
-    set({ currentDirectory: directory }),
+  setCurrentDirectory: (directory: string) => set({ currentDirectory: directory }),
 
   setLoading: (isLoading: boolean) => set({ isLoading }),
-});
+})

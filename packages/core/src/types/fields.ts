@@ -1,23 +1,23 @@
-import { z } from "zod";
+import { z } from 'zod'
 
 // =============================================================================
 // Base Field Types
 // =============================================================================
 
 export const FieldTypeSchema = z.enum([
-  "string",
-  "number",
-  "boolean",
-  "datetime",
-  "image",
-  "rich-text",
-  "reference",
-  "object",
-  "array",
-  "select",
-]);
+  'string',
+  'number',
+  'boolean',
+  'datetime',
+  'image',
+  'rich-text',
+  'reference',
+  'object',
+  'array',
+  'select',
+])
 
-export type FieldType = z.infer<typeof FieldTypeSchema>;
+export type FieldType = z.infer<typeof FieldTypeSchema>
 
 // =============================================================================
 // Base Field Schema
@@ -42,21 +42,21 @@ export const BaseFieldSchema = z.object({
    * Example: title field might use boost: 2
    */
   searchBoost: z.number().optional(),
-});
+})
 
-export type BaseField = z.infer<typeof BaseFieldSchema>;
+export type BaseField = z.infer<typeof BaseFieldSchema>
 
 // =============================================================================
 // String Field
 // =============================================================================
 
 export const StringFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("string"),
+  type: z.literal('string'),
   /** Mark as the title field for this collection */
   isTitle: z.boolean().optional(),
-});
+})
 
-export type StringField = z.infer<typeof StringFieldSchema>;
+export type StringField = z.infer<typeof StringFieldSchema>
 
 // =============================================================================
 // Select Field (dropdown/radio options)
@@ -68,55 +68,55 @@ export const SelectOptionSchema = z.union([
     label: z.string(),
     value: z.string(),
   }),
-]);
+])
 
-export type SelectOption = z.infer<typeof SelectOptionSchema>;
+export type SelectOption = z.infer<typeof SelectOptionSchema>
 
 export const SelectFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("select"),
+  type: z.literal('select'),
   options: z.array(SelectOptionSchema),
-});
+})
 
-export type SelectField = z.infer<typeof SelectFieldSchema>;
+export type SelectField = z.infer<typeof SelectFieldSchema>
 
 // =============================================================================
 // Number Field
 // =============================================================================
 
 export const NumberFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("number"),
-});
+  type: z.literal('number'),
+})
 
-export type NumberField = z.infer<typeof NumberFieldSchema>;
+export type NumberField = z.infer<typeof NumberFieldSchema>
 
 // =============================================================================
 // Boolean Field
 // =============================================================================
 
 export const BooleanFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("boolean"),
-});
+  type: z.literal('boolean'),
+})
 
-export type BooleanField = z.infer<typeof BooleanFieldSchema>;
+export type BooleanField = z.infer<typeof BooleanFieldSchema>
 
 // =============================================================================
 // DateTime Field
 // =============================================================================
 
 export const DateTimeFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("datetime"),
+  type: z.literal('datetime'),
   dateFormat: z.string().optional(),
   timeFormat: z.string().optional(),
-});
+})
 
-export type DateTimeField = z.infer<typeof DateTimeFieldSchema>;
+export type DateTimeField = z.infer<typeof DateTimeFieldSchema>
 
 // =============================================================================
 // Image Field
 // =============================================================================
 
 export const ImageFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("image"),
+  type: z.literal('image'),
   /**
    * Default upload directory for images selected via this field.
    * When set, the media picker will open to this directory and uploads
@@ -124,85 +124,83 @@ export const ImageFieldSchema = BaseFieldSchema.extend({
    * Example: "uploads/blog" or "images/products"
    */
   uploadDir: z.string().optional(),
-});
+})
 
-export type ImageField = z.infer<typeof ImageFieldSchema>;
+export type ImageField = z.infer<typeof ImageFieldSchema>
 
 // =============================================================================
 // Rich Text Field
 // =============================================================================
 
 export const RichTextFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("rich-text"),
+  type: z.literal('rich-text'),
   isBody: z.boolean().optional(),
   templates: z.array(z.any()).optional(), // Will be properly typed later
-});
+})
 
-export type RichTextField = z.infer<typeof RichTextFieldSchema>;
+export type RichTextField = z.infer<typeof RichTextFieldSchema>
 
 // =============================================================================
 // Reference Field
 // =============================================================================
 
 export const ReferenceFieldSchema = BaseFieldSchema.extend({
-  type: z.literal("reference"),
+  type: z.literal('reference'),
   collections: z.array(z.string()),
-});
+})
 
-export type ReferenceField = z.infer<typeof ReferenceFieldSchema>;
+export type ReferenceField = z.infer<typeof ReferenceFieldSchema>
 
 // =============================================================================
 // Object Field (for nested objects)
 // =============================================================================
 
-export const ObjectDisplayTypeSchema = z.enum(["window", "flat", "panel"]);
-export type ObjectDisplayType = z.infer<typeof ObjectDisplayTypeSchema>;
+export const ObjectDisplayTypeSchema = z.enum(['window', 'flat', 'panel'])
+export type ObjectDisplayType = z.infer<typeof ObjectDisplayTypeSchema>
 
-export const ObjectFieldSchema: z.ZodType<ObjectField> = BaseFieldSchema.extend(
-  {
-    type: z.literal("object"),
-    /** Nested fields - must have at least one field */
-    fields: z.lazy(() => z.array(FieldSchema).nonempty()),
-    templates: z.array(z.any()).optional(),
-    /** How to display the object in the UI */
-    displayType: ObjectDisplayTypeSchema.default("window"),
-  },
-) as z.ZodType<ObjectField>;
+export const ObjectFieldSchema: z.ZodType<ObjectField> = BaseFieldSchema.extend({
+  type: z.literal('object'),
+  /** Nested fields - must have at least one field */
+  fields: z.lazy(() => z.array(FieldSchema).nonempty()),
+  templates: z.array(z.any()).optional(),
+  /** How to display the object in the UI */
+  displayType: ObjectDisplayTypeSchema.default('window'),
+}) as z.ZodType<ObjectField>
 
 export interface ObjectField extends BaseField {
-  type: "object";
+  type: 'object'
   /** Nested fields - must have at least one field */
-  fields: [Field, ...Field[]];
-  templates?: unknown[];
+  fields: [Field, ...Field[]]
+  templates?: unknown[]
   /** How to display the object in the UI (default: window) */
-  displayType?: ObjectDisplayType;
+  displayType?: ObjectDisplayType
 }
 
 // =============================================================================
 // Array Field (for lists of items)
 // =============================================================================
 
-export const ArrayDisplayTypeSchema = z.enum(["window", "flat", "panel"]);
-export type ArrayDisplayType = z.infer<typeof ArrayDisplayTypeSchema>;
+export const ArrayDisplayTypeSchema = z.enum(['window', 'flat', 'panel'])
+export type ArrayDisplayType = z.infer<typeof ArrayDisplayTypeSchema>
 
 export const ArrayFieldSchema: z.ZodType<ArrayField> = BaseFieldSchema.extend({
-  type: z.literal("array"),
+  type: z.literal('array'),
   /** The field type for each item in the array */
   itemField: z.lazy(() => FieldSchema),
   /** How to display the array in the UI */
-  displayType: ArrayDisplayTypeSchema.default("flat"),
+  displayType: ArrayDisplayTypeSchema.default('flat'),
   /** Label for add button */
   addLabel: z.string().optional(),
-}) as z.ZodType<ArrayField>;
+}) as z.ZodType<ArrayField>
 
 export interface ArrayField extends BaseField {
-  type: "array";
+  type: 'array'
   /** The field type for each item in the array */
-  itemField: Field;
+  itemField: Field
   /** How to display the array in the UI */
-  displayType: ArrayDisplayType;
+  displayType: ArrayDisplayType
   /** Label for add button */
-  addLabel?: string;
+  addLabel?: string
 }
 
 // =============================================================================
@@ -220,7 +218,7 @@ export const FieldSchema = z.union([
   ReferenceFieldSchema,
   ObjectFieldSchema,
   ArrayFieldSchema,
-]);
+])
 
 export type Field =
   | StringField
@@ -232,4 +230,4 @@ export type Field =
   | RichTextField
   | ReferenceField
   | ObjectField
-  | ArrayField;
+  | ArrayField

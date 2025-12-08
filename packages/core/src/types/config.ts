@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { FieldSchema } from "./fields";
-import type { FrameworkAdapter } from "./adapter";
+import { z } from 'zod'
+import type { FrameworkAdapter } from './adapter'
+import { FieldSchema } from './fields'
 
 // =============================================================================
 // Search Plugin Types (defined here to avoid circular deps with @tinacms/search)
@@ -13,9 +13,9 @@ import type { FrameworkAdapter } from "./adapter";
  */
 export interface SearchPluginConfig {
   /** Plugin type marker */
-  __type: "search-plugin";
+  __type: 'search-plugin'
   /** Plugin name (e.g., 'local', 'algolia') */
-  name: string;
+  name: string
 }
 
 // =============================================================================
@@ -31,19 +31,19 @@ export interface SearchPluginConfig {
  */
 export interface RouterContext {
   /** The collection this router belongs to */
-  collection: string;
+  collection: string
 
   // --- URL → Document (when navigating in iframe) ---
   /** The current URL pathname (e.g., "/posts/hello-world") */
-  pathname?: string;
+  pathname?: string
   /** Parsed URL search params */
-  searchParams?: Record<string, string>;
+  searchParams?: Record<string, string>
 
   // --- Document → URL (when selecting in admin) ---
   /** The document filename (e.g., "hello-world.mdx") */
-  document?: string;
+  document?: string
   /** Subfolder path within the collection */
-  folder?: string;
+  folder?: string
 }
 
 /**
@@ -54,11 +54,11 @@ export interface RouterContext {
  */
 export interface RouterResult {
   /** The document filename/slug (without path, may include extension) */
-  document?: string;
+  document?: string
   /** Subfolder path within the collection */
-  folder?: string;
+  folder?: string
   /** The URL path for previewing this document */
-  path?: string;
+  path?: string
 }
 
 /**
@@ -88,35 +88,25 @@ export interface RouterResult {
  * }
  * ```
  */
-export type CollectionRouter = (
-  context: RouterContext,
-) => RouterResult | string | null;
+export type CollectionRouter = (context: RouterContext) => RouterResult | string | null
 
 // Keep the old types for backwards compatibility but mark as deprecated
 /** @deprecated Use RouterContext with document/folder instead */
 export interface UrlBuilderContext {
-  document: string;
-  collection: string;
-  folder?: string;
+  document: string
+  collection: string
+  folder?: string
 }
 
 /** @deprecated Use CollectionRouter instead - it now handles both directions */
-export type CollectionUrlBuilder = (
-  context: UrlBuilderContext,
-) => string | null;
+export type CollectionUrlBuilder = (context: UrlBuilderContext) => string | null
 
 // =============================================================================
 // Collection Types
 // =============================================================================
 
-export const CollectionFormatSchema = z.enum([
-  "json",
-  "md",
-  "mdx",
-  "yaml",
-  "toml",
-]);
-export type CollectionFormat = z.infer<typeof CollectionFormatSchema>;
+export const CollectionFormatSchema = z.enum(['json', 'md', 'mdx', 'yaml', 'toml'])
+export type CollectionFormat = z.infer<typeof CollectionFormatSchema>
 
 export const CollectionUISchema = z.object({
   /** Group name for sidebar navigation (Payload-style grouping) */
@@ -135,11 +125,7 @@ export const CollectionUISchema = z.object({
   filename: z
     .object({
       readonly: z.boolean().optional(),
-      slugify: z
-        .function()
-        .args(z.record(z.any()))
-        .returns(z.string())
-        .optional(),
+      slugify: z.function().args(z.record(z.any())).returns(z.string()).optional(),
     })
     .optional(),
   /**
@@ -151,18 +137,15 @@ export const CollectionUISchema = z.object({
    * @deprecated Use router instead - it now handles both directions
    */
   urlBuilder: z.custom<CollectionUrlBuilder>().optional(),
-});
+})
 
 /** Zod-inferred base type */
-type CollectionUIBase = z.infer<typeof CollectionUISchema>;
+type CollectionUIBase = z.infer<typeof CollectionUISchema>
 
 /**
  * Collection UI configuration with properly typed router function
  */
-export interface CollectionUI extends Omit<
-  CollectionUIBase,
-  "router" | "urlBuilder"
-> {
+export interface CollectionUI extends Omit<CollectionUIBase, 'router' | 'urlBuilder'> {
   /**
    * Router function for visual editing - bidirectional URL ↔ Document mapping.
    *
@@ -192,27 +175,25 @@ export interface CollectionUI extends Omit<
    * }
    * ```
    */
-  router?: CollectionRouter;
+  router?: CollectionRouter
 
   /**
    * @deprecated Use router instead - it now handles both directions
    */
-  urlBuilder?: CollectionUrlBuilder;
+  urlBuilder?: CollectionUrlBuilder
 }
 
 export const CollectionSchema = z.object({
   /** Unique identifier for the collection */
-  name: z.string().min(1, "Collection name cannot be empty"),
+  name: z.string().min(1, 'Collection name cannot be empty'),
   /** Human-readable label */
-  label: z.string().min(1, "Collection label cannot be empty"),
+  label: z.string().min(1, 'Collection label cannot be empty'),
   /** Path to content files (relative to project root) */
-  path: z.string().min(1, "Collection path cannot be empty"),
+  path: z.string().min(1, 'Collection path cannot be empty'),
   /** File format */
-  format: CollectionFormatSchema.default("md"),
+  format: CollectionFormatSchema.default('md'),
   /** Schema fields */
-  fields: z
-    .array(FieldSchema)
-    .min(1, "Collection must have at least one field"),
+  fields: z.array(FieldSchema).min(1, 'Collection must have at least one field'),
   /** UI configuration */
   ui: CollectionUISchema.optional(),
   /** Default values for new documents */
@@ -224,9 +205,9 @@ export const CollectionSchema = z.object({
       exclude: z.string().optional(),
     })
     .optional(),
-});
+})
 
-export type Collection = z.infer<typeof CollectionSchema>;
+export type Collection = z.infer<typeof CollectionSchema>
 
 // =============================================================================
 // RBAC Types
@@ -234,26 +215,26 @@ export type Collection = z.infer<typeof CollectionSchema>;
 
 export const PermissionSchema = z.object({
   collections: z.array(z.string()).optional(),
-  actions: z.array(z.enum(["create", "read", "update", "delete"])),
-});
+  actions: z.array(z.enum(['create', 'read', 'update', 'delete'])),
+})
 
-export type Permission = z.infer<typeof PermissionSchema>;
+export type Permission = z.infer<typeof PermissionSchema>
 
 export const RoleSchema = z.object({
   name: z.string(),
   permissions: z.array(PermissionSchema),
-});
+})
 
-export type Role = z.infer<typeof RoleSchema>;
+export type Role = z.infer<typeof RoleSchema>
 
 export const UserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   name: z.string().optional(),
   role: z.string(),
-});
+})
 
-export type User = z.infer<typeof UserSchema>;
+export type User = z.infer<typeof UserSchema>
 
 // =============================================================================
 // Hook Types
@@ -261,15 +242,15 @@ export type User = z.infer<typeof UserSchema>;
 
 export interface FormHooks<T = Record<string, unknown>> {
   /** Called before form data is fetched */
-  beforeLoad?: () => Promise<void> | void;
+  beforeLoad?: () => Promise<void> | void
   /** Transform data after loading */
-  afterLoad?: (data: T) => Promise<T> | T;
+  afterLoad?: (data: T) => Promise<T> | T
   /** Called before form submission */
-  beforeSubmit?: (data: T) => Promise<T> | T;
+  beforeSubmit?: (data: T) => Promise<T> | T
   /** Called after successful submission */
-  afterSubmit?: (data: T) => Promise<void> | void;
+  afterSubmit?: (data: T) => Promise<void> | void
   /** Called on submission error */
-  onError?: (error: Error) => Promise<void> | void;
+  onError?: (error: Error) => Promise<void> | void
 }
 
 // =============================================================================
@@ -279,13 +260,13 @@ export interface FormHooks<T = Record<string, unknown>> {
 export const LocalConfigSchema = z.object({
   media: z
     .object({
-      publicFolder: z.string().optional().default("public"),
-      mediaRoot: z.string().optional().default(""),
+      publicFolder: z.string().optional().default('public'),
+      mediaRoot: z.string().optional().default(''),
     })
     .optional(),
-});
+})
 
-export type LocalConfig = z.infer<typeof LocalConfigSchema>;
+export type LocalConfig = z.infer<typeof LocalConfigSchema>
 
 export const CloudConfigSchema = z.object({
   /** Tina Cloud client ID */
@@ -296,17 +277,15 @@ export const CloudConfigSchema = z.object({
   apiUrl: z.string().url().optional(),
   /** Token for authentication */
   token: z.string().optional(),
-});
+})
 
-export type CloudConfig = z.infer<typeof CloudConfigSchema>;
+export type CloudConfig = z.infer<typeof CloudConfigSchema>
 
 export const TinaConfigSchema = z.object({
   /** Schema version */
   version: z.literal(1).default(1),
   /** Collections definition */
-  collections: z
-    .array(CollectionSchema)
-    .min(1, "Config must have at least one collection"),
+  collections: z.array(CollectionSchema).min(1, 'Config must have at least one collection'),
   /** Local development config */
   local: LocalConfigSchema.optional(),
   /** Tina Cloud config (optional) */
@@ -315,9 +294,9 @@ export const TinaConfigSchema = z.object({
   build: z
     .object({
       /** Output directory for generated files */
-      outputDir: z.string().default(".tina/__generated__"),
+      outputDir: z.string().default('.tina/__generated__'),
       /** Base path for admin UI */
-      basePath: z.string().default("/admin"),
+      basePath: z.string().default('/admin'),
     })
     .optional(),
   /** Search configuration */
@@ -332,16 +311,16 @@ export const TinaConfigSchema = z.object({
    * Validated at runtime, not by Zod (since it contains functions)
    */
   framework: z.custom<FrameworkAdapter>().optional(),
-});
+})
 
 /** Base config type from Zod schema */
-type TinaConfigBase = z.infer<typeof TinaConfigSchema>;
+type TinaConfigBase = z.infer<typeof TinaConfigSchema>
 
 /**
  * Full TinaCMS configuration type
  * Includes the framework adapter which is validated at runtime
  */
-export interface TinaConfig extends Omit<TinaConfigBase, "framework"> {
+export interface TinaConfig extends Omit<TinaConfigBase, 'framework'> {
   /**
    * Framework adapter for visual editing (React, Vue, Svelte, etc.)
    * Default: React adapter (no config needed)
@@ -356,5 +335,5 @@ export interface TinaConfig extends Omit<TinaConfigBase, "framework"> {
    * });
    * ```
    */
-  framework?: FrameworkAdapter;
+  framework?: FrameworkAdapter
 }

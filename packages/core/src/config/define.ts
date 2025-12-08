@@ -1,21 +1,21 @@
 import {
-  TinaConfigSchema,
+  AdapterNameSchema,
+  type FrameworkAdapter,
+  type FrameworkAdapterDefinition,
+} from '../types/adapter'
+import {
+  type Collection,
   CollectionSchema,
   type TinaConfig,
-  type Collection,
-} from "../types/config";
-import {
-  type FrameworkAdapterDefinition,
-  type FrameworkAdapter,
-  AdapterNameSchema,
-} from "../types/adapter";
+  TinaConfigSchema,
+} from '../types/config'
 
 // =============================================================================
 // Adapter Version
 // =============================================================================
 
 /** Current framework adapter API version */
-const ADAPTER_VERSION = "1.0.0";
+const ADAPTER_VERSION = '1.0.0'
 
 // =============================================================================
 // defineFrameworkAdapter
@@ -81,69 +81,57 @@ const ADAPTER_VERSION = "1.0.0";
  * });
  * ```
  */
-export function defineFrameworkAdapter(
-  definition: FrameworkAdapterDefinition,
-): FrameworkAdapter {
+export function defineFrameworkAdapter(definition: FrameworkAdapterDefinition): FrameworkAdapter {
   // Validate the adapter name
-  const nameResult = AdapterNameSchema.safeParse(definition.name);
+  const nameResult = AdapterNameSchema.safeParse(definition.name)
   if (!nameResult.success) {
     const errors = nameResult.error.errors
-      .map((e) => `  - ${e.path.join(".")}: ${e.message}`)
-      .join("\n");
-    throw new Error(`Invalid framework adapter name:\n${errors}`);
+      .map((e) => `  - ${e.path.join('.')}: ${e.message}`)
+      .join('\n')
+    throw new Error(`Invalid framework adapter name:\n${errors}`)
   }
 
   // Validate required useTina hook
-  if (typeof definition.useTina !== "function") {
-    throw new Error(
-      `Framework adapter "${definition.name}" must provide a useTina hook function`,
-    );
+  if (typeof definition.useTina !== 'function') {
+    throw new Error(`Framework adapter "${definition.name}" must provide a useTina hook function`)
   }
 
   // Validate optional hooks and adapters
   if (
     definition.useVisualEditing !== undefined &&
-    typeof definition.useVisualEditing !== "function"
+    typeof definition.useVisualEditing !== 'function'
   ) {
-    throw new Error(
-      `Framework adapter "${definition.name}": useVisualEditing must be a function`,
-    );
+    throw new Error(`Framework adapter "${definition.name}": useVisualEditing must be a function`)
   }
 
   if (definition.router !== undefined) {
-    if (typeof definition.router.useRouter !== "function") {
-      throw new Error(
-        `Framework adapter "${definition.name}": router.useRouter must be a function`,
-      );
+    if (typeof definition.router.useRouter !== 'function') {
+      throw new Error(`Framework adapter "${definition.name}": router.useRouter must be a function`)
     }
-    if (typeof definition.router.navigate !== "function") {
-      throw new Error(
-        `Framework adapter "${definition.name}": router.navigate must be a function`,
-      );
+    if (typeof definition.router.navigate !== 'function') {
+      throw new Error(`Framework adapter "${definition.name}": router.navigate must be a function`)
     }
     if (definition.router.Link === undefined) {
-      throw new Error(
-        `Framework adapter "${definition.name}": router.Link must be provided`,
-      );
+      throw new Error(`Framework adapter "${definition.name}": router.Link must be provided`)
     }
   }
 
   if (definition.dataFetching !== undefined) {
     if (
       definition.dataFetching.getStaticProps !== undefined &&
-      typeof definition.dataFetching.getStaticProps !== "function"
+      typeof definition.dataFetching.getStaticProps !== 'function'
     ) {
       throw new Error(
         `Framework adapter "${definition.name}": dataFetching.getStaticProps must be a function`,
-      );
+      )
     }
     if (
       definition.dataFetching.getServerSideProps !== undefined &&
-      typeof definition.dataFetching.getServerSideProps !== "function"
+      typeof definition.dataFetching.getServerSideProps !== 'function'
     ) {
       throw new Error(
         `Framework adapter "${definition.name}": dataFetching.getServerSideProps must be a function`,
-      );
+      )
     }
   }
 
@@ -151,11 +139,11 @@ export function defineFrameworkAdapter(
   const adapter: FrameworkAdapter = {
     ...definition,
     __version: ADAPTER_VERSION,
-    __type: "framework-adapter" as const,
-  };
+    __type: 'framework-adapter' as const,
+  }
 
   // Freeze to prevent modifications
-  return Object.freeze(adapter);
+  return Object.freeze(adapter)
 }
 
 /**
@@ -163,18 +151,18 @@ export function defineFrameworkAdapter(
  */
 export function isFrameworkAdapter(value: unknown): value is FrameworkAdapter {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "__type" in value &&
-    (value as FrameworkAdapter).__type === "framework-adapter"
-  );
+    '__type' in value &&
+    (value as FrameworkAdapter).__type === 'framework-adapter'
+  )
 }
 
 /**
  * Get the version of a framework adapter
  */
 export function getAdapterVersion(adapter: FrameworkAdapter): string {
-  return adapter.__version;
+  return adapter.__version
 }
 
 // =============================================================================
@@ -203,16 +191,16 @@ export function getAdapterVersion(adapter: FrameworkAdapter): string {
  */
 export function defineConfig(config: TinaConfig): TinaConfig {
   // Validate the config at runtime
-  const result = TinaConfigSchema.safeParse(config);
+  const result = TinaConfigSchema.safeParse(config)
 
   if (!result.success) {
     const errors = result.error.errors
-      .map((e) => `  - ${e.path.join(".")}: ${e.message}`)
-      .join("\n");
-    throw new Error(`Invalid TinaCMS configuration:\n${errors}`);
+      .map((e) => `  - ${e.path.join('.')}: ${e.message}`)
+      .join('\n')
+    throw new Error(`Invalid TinaCMS configuration:\n${errors}`)
   }
 
-  return result.data;
+  return result.data
 }
 
 /**
@@ -239,14 +227,14 @@ export function defineConfig(config: TinaConfig): TinaConfig {
  * ```
  */
 export function defineCollection(collection: Collection): Collection {
-  const result = CollectionSchema.safeParse(collection);
+  const result = CollectionSchema.safeParse(collection)
 
   if (!result.success) {
     const errors = result.error.errors
-      .map((e) => `  - ${e.path.join(".")}: ${e.message}`)
-      .join("\n");
-    throw new Error(`Invalid collection "${collection.name}":\n${errors}`);
+      .map((e) => `  - ${e.path.join('.')}: ${e.message}`)
+      .join('\n')
+    throw new Error(`Invalid collection "${collection.name}":\n${errors}`)
   }
 
-  return result.data;
+  return result.data
 }

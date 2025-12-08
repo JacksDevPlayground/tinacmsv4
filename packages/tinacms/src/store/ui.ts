@@ -1,36 +1,36 @@
-import { StateCreator } from "zustand";
+import type { StateCreator } from 'zustand'
 
-export type ActiveView = "collections" | "media" | "settings";
+export type ActiveView = 'collections' | 'media' | 'settings'
 
 export interface UISlice {
   // State
-  sidebarOpen: boolean;
-  theme: "light" | "dark" | "system";
-  editMode: boolean;
-  activeView: ActiveView;
-  selectedCollection: string | null;
-  selectedDocument: string | null;
-  selectedFolder: string | null;
-  focusedField: string | null;
+  sidebarOpen: boolean
+  theme: 'light' | 'dark' | 'system'
+  editMode: boolean
+  activeView: ActiveView
+  selectedCollection: string | null
+  selectedDocument: string | null
+  selectedFolder: string | null
+  focusedField: string | null
   // Actions
-  toggleSidebar: () => void;
-  setSidebarOpen: (open: boolean) => void;
-  setTheme: (theme: "light" | "dark" | "system") => void;
-  toggleEditMode: () => void;
-  setEditMode: (enabled: boolean) => void;
-  setActiveView: (view: ActiveView) => void;
-  selectCollection: (collection: string | null) => void;
-  selectDocument: (document: string | null) => void;
-  selectFolder: (folder: string | null) => void;
-  focusField: (fieldPath: string | null) => void;
+  toggleSidebar: () => void
+  setSidebarOpen: (open: boolean) => void
+  setTheme: (theme: 'light' | 'dark' | 'system') => void
+  toggleEditMode: () => void
+  setEditMode: (enabled: boolean) => void
+  setActiveView: (view: ActiveView) => void
+  selectCollection: (collection: string | null) => void
+  selectDocument: (document: string | null) => void
+  selectFolder: (folder: string | null) => void
+  focusField: (fieldPath: string | null) => void
 }
 
 export const createUISlice: StateCreator<UISlice> = (set) => ({
   // Initial state
   sidebarOpen: true,
-  theme: "system",
+  theme: 'system',
   editMode: false,
-  activeView: "collections",
+  activeView: 'collections',
   selectedCollection: null,
   selectedDocument: null,
   selectedFolder: null,
@@ -41,7 +41,7 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
 
   setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
 
-  setTheme: (theme: "light" | "dark" | "system") => set({ theme }),
+  setTheme: (theme: 'light' | 'dark' | 'system') => set({ theme }),
 
   toggleEditMode: () => set((state) => ({ editMode: !state.editMode })),
 
@@ -56,11 +56,9 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
       selectedFolder: null,
     }),
 
-  selectDocument: (document: string | null) =>
-    set({ selectedDocument: document }),
+  selectDocument: (document: string | null) => set({ selectedDocument: document }),
 
-  selectFolder: (folder: string | null) =>
-    set({ selectedFolder: folder, selectedDocument: null }),
+  selectFolder: (folder: string | null) => set({ selectedFolder: folder, selectedDocument: null }),
 
   focusField: (fieldPath: string | null) => set({ focusedField: fieldPath }),
-});
+})

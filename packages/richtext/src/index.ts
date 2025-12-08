@@ -1,4 +1,4 @@
 export {
   RichTextEditor,
   type RichTextEditorProps,
-} from "./components/RichTextEditor";
+} from './components/RichTextEditor'

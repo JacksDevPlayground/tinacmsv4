@@ -1,15 +1,15 @@
-import { StateCreator } from "zustand";
-import type { User } from "../types";
+import type { StateCreator } from 'zustand'
+import type { User } from '../types'
 
 export interface AuthSlice {
   // State
-  user: User | null;
-  isAuthenticated: boolean;
-  token: string | null;
+  user: User | null
+  isAuthenticated: boolean
+  token: string | null
   // Actions
-  login: (user: User, token: string) => void;
-  logout: () => void;
-  setToken: (token: string | null) => void;
+  login: (user: User, token: string) => void
+  logout: () => void
+  setToken: (token: string | null) => void
 }
 
 export const createAuthSlice: StateCreator<AuthSlice> = (set) => ({
@@ -34,4 +34,4 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set) => ({
     }),
 
   setToken: (token: string | null) => set({ token }),
-});
+})

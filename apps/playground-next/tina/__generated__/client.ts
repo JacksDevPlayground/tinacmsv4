@@ -59,7 +59,11 @@ export class TinaClient {
 
     const json = await res.json();
     if (json.errors) {
-      throw new Error(json.errors.map((e: any) => e.message).join("\n"));
+      throw new Error(
+        json.errors
+          .map((e: { message: string }) => e.message)
+          .join("\n")
+      );
     }
     return json.data;
   }

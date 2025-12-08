@@ -1,45 +1,95 @@
-import { StrictMode, useEffect, useState, useCallback, useRef } from "react";
-import { TinaProvider, useTinaStore, type TinaStore } from "tinacms";
+import { useQuery } from '@tanstack/react-query'
+import type { CollectionRouter } from '@tinacms/core'
+import { gql, request } from 'graphql-request'
 import {
-  FileText,
-  Image,
-  Settings,
-  Search,
-  ChevronLeft,
-  Home,
   Calendar,
-  Users,
+  ChevronLeft,
+  FileText,
   Folder,
+  GripVertical,
+  Home,
+  Image,
+  Maximize2,
+  Menu,
+  Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
-  Menu,
   Plus,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-} from "lucide-react";
-import { CollectionList } from "./CollectionList";
-import { DocumentEditor } from "./DocumentEditor";
-import { MediaManager } from "./MediaManager";
-import { VisualEditorPreview } from "./VisualEditorPreview";
-import { useQuery } from "@tanstack/react-query";
-import { request, gql } from "graphql-request";
+  Search,
+  Settings,
+  Users,
+} from 'lucide-react'
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
+import { TinaProvider, type TinaStore, useTinaStore } from 'tinacms'
+import { CollectionList } from './CollectionList'
+import { DocumentEditor } from './DocumentEditor'
+import { MediaManager } from './MediaManager'
+import { VisualEditorPreview } from './VisualEditorPreview'
 
 // API URL from Vite env (set by CLI) or fallback
-const API_URL =
-  import.meta.env.TINA_GRAPHQL_URL || "http://localhost:4001/graphql";
+const API_URL = import.meta.env.TINA_GRAPHQL_URL || 'http://localhost:4001/graphql'
+
+/**
+ * Tina config type (used by app package)
+ */
+interface TinaAppConfig {
+  clientId?: string
+  apiUrl?: string
+  previewUrl?: string
+  mediaBaseUrl?: string
+  collections?: Array<{
+    name: string
+    ui?: {
+      router?: CollectionRouter
+      urlBuilder?: (doc: { document: string }) => string
+    }
+  }>
+}
+
+/**
+ * Get Tina config from window with proper typing
+ */
+function getTinaConfig(): TinaAppConfig | undefined {
+  if (typeof window === 'undefined') return undefined
+  // biome-ignore lint/suspicious/noExplicitAny: window.__TINA_CONFIG__ may have different types across packages
+  return (window as any).__TINA_CONFIG__ as TinaAppConfig | undefined
+}
+
+/**
+ * GraphQL response types
+ */
+interface CollectionField {
+  name: string
+  type: string
+  label: string
+  required?: boolean
+}
+
+interface CollectionData {
+  name: string
+  label: string
+  path: string
+  format: string
+  fields?: CollectionField[]
+}
+
+interface DocumentCountResponse {
+  documents: {
+    totalCount: number
+  }
+}
 
 interface TinaAdminProps {
-  clientId: string;
-  apiUrl: string;
-  branch?: string;
-  token?: string;
+  clientId: string
+  apiUrl: string
+  branch?: string
+  token?: string
 }
 
 /**
  * TinaCMS Logo - Official Llama icon
  */
-function TinaLogo({ className = "" }: { className?: string }) {
+function TinaLogo({ className = '' }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 448 621"
@@ -57,136 +107,115 @@ function TinaLogo({ className = "" }: { className?: string }) {
         fill="currentColor"
       />
     </svg>
-  );
+  )
 }
 
 /**
  * Check if we're running in local mode
  */
 function isLocalMode(): boolean {
-  const config = (window as any).__TINA_CONFIG__;
-  if (!config) return true;
-  const isLocalClient = config.clientId === "local";
-  const isLocalApi =
-    config.apiUrl?.includes("localhost") ||
-    config.apiUrl?.includes("127.0.0.1");
-  return isLocalClient || isLocalApi;
+  const config = getTinaConfig()
+  if (!config) return true
+  const isLocalClient = config.clientId === 'local'
+  const isLocalApi = !!(
+    config.apiUrl?.includes('localhost') || config.apiUrl?.includes('127.0.0.1')
+  )
+  return isLocalClient || isLocalApi
 }
 
 /**
  * Parse hash URL into route state
  */
 function parseHash(hash: string): {
-  view: "collections" | "media";
-  collection?: string;
-  document?: string;
+  view: 'collections' | 'media'
+  collection?: string
+  document?: string
 } {
-  const path = hash.replace(/^#\/?/, "");
-  const parts = path.split("/").filter(Boolean);
+  const path = hash.replace(/^#\/?/, '')
+  const parts = path.split('/').filter(Boolean)
 
-  if (parts[0] === "media") {
-    return { view: "media" };
+  if (parts[0] === 'media') {
+    return { view: 'media' }
   }
 
-  if (parts[0] === "collections" && parts.length >= 2) {
-    const collection = parts[1];
-    const document = parts.length > 2 ? parts.slice(2).join("/") : undefined;
-    return { view: "collections", collection, document };
+  if (parts[0] === 'collections' && parts.length >= 2) {
+    const collection = parts[1]
+    const document = parts.length > 2 ? parts.slice(2).join('/') : undefined
+    return { view: 'collections', collection, document }
   }
 
-  return { view: "collections" };
+  return { view: 'collections' }
 }
 
 /**
  * Build hash URL from route state
  */
-function buildHash(
-  view: string,
-  collection?: string | null,
-  document?: string | null,
-): string {
-  if (view === "media") {
-    return "#/media";
+function buildHash(view: string, collection?: string | null, document?: string | null): string {
+  if (view === 'media') {
+    return '#/media'
   }
 
   if (collection && document) {
-    return `#/collections/${collection}/${document}`;
+    return `#/collections/${collection}/${document}`
   }
 
   if (collection) {
-    return `#/collections/${collection}`;
+    return `#/collections/${collection}`
   }
 
-  return "#/collections";
+  return '#/collections'
 }
 
-export function TinaAdmin({
-  clientId,
-  apiUrl,
-  branch = "main",
-  token,
-}: TinaAdminProps) {
+export function TinaAdmin({ clientId, apiUrl, branch = 'main', token }: TinaAdminProps) {
   return (
     <StrictMode>
-      <TinaProvider
-        clientId={clientId}
-        apiUrl={apiUrl}
-        branch={branch}
-        token={token}
-      >
+      <TinaProvider clientId={clientId} apiUrl={apiUrl} branch={branch} token={token}>
         <HashRouter />
         <TinaAdminContent />
       </TinaProvider>
     </StrictMode>
-  );
+  )
 }
 
 /**
  * Syncs URL hash with Zustand store
  */
 function HashRouter() {
-  const setActiveView = useTinaStore((state: TinaStore) => state.setActiveView);
-  const selectCollection = useTinaStore(
-    (state: TinaStore) => state.selectCollection,
-  );
-  const selectDocument = useTinaStore(
-    (state: TinaStore) => state.selectDocument,
-  );
-  const activeView = useTinaStore((state: TinaStore) => state.activeView);
-  const selectedCollection = useTinaStore(
-    (state: TinaStore) => state.selectedCollection,
-  );
-  const selectedDocument = useTinaStore(
-    (state: TinaStore) => state.selectedDocument,
-  );
+  const setActiveView = useTinaStore((state: TinaStore) => state.setActiveView)
+  const selectCollection = useTinaStore((state: TinaStore) => state.selectCollection)
+  const selectDocument = useTinaStore((state: TinaStore) => state.selectDocument)
+  const activeView = useTinaStore((state: TinaStore) => state.activeView)
+  const selectedCollection = useTinaStore((state: TinaStore) => state.selectedCollection)
+  const selectedDocument = useTinaStore((state: TinaStore) => state.selectedDocument)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Intentionally run only on mount to initialize state from URL hash
   useEffect(() => {
-    const { view, collection, document } = parseHash(window.location.hash);
-    setActiveView(view);
-    if (collection) selectCollection(collection);
-    if (document) selectDocument(document);
-  }, []);
+    const { view, collection, document } = parseHash(window.location.hash)
+    setActiveView(view)
+    if (collection) selectCollection(collection)
+    if (document) selectDocument(document)
+  }, [])
 
   useEffect(() => {
     const handleHashChange = () => {
-      const { view, collection, document } = parseHash(window.location.hash);
-      setActiveView(view);
-      selectCollection(collection || null);
-      selectDocument(document || null);
-    };
+      const { view, collection, document } = parseHash(window.location.hash)
+      setActiveView(view)
+      selectCollection(collection || null)
+      selectDocument(document || null)
+    }
 
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, [setActiveView, selectCollection, selectDocument]);
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [setActiveView, selectCollection, selectDocument])
 
   useEffect(() => {
-    const newHash = buildHash(activeView, selectedCollection, selectedDocument);
+    const newHash = buildHash(activeView, selectedCollection, selectedDocument)
     if (window.location.hash !== newHash) {
-      window.history.pushState(null, "", newHash);
+      window.history.pushState(null, '', newHash)
     }
-  }, [activeView, selectedCollection, selectedDocument]);
+  }, [activeView, selectedCollection, selectedDocument])
 
-  return null;
+  return null
 }
 
 /**
@@ -199,8 +228,8 @@ function getCollectionIcon(name: string) {
     events: <Calendar className="w-4 h-4" />,
     authors: <Users className="w-4 h-4" />,
     media: <Image className="w-4 h-4" />,
-  };
-  return iconMap[name.toLowerCase()] || <Folder className="w-4 h-4" />;
+  }
+  return iconMap[name.toLowerCase()] || <Folder className="w-4 h-4" />
 }
 
 /**
@@ -211,26 +240,20 @@ function CollectionsSidebar({
   onCollapsedChange,
   onNavigate,
 }: {
-  isCollapsed: boolean;
-  onCollapsedChange: (collapsed: boolean) => void;
-  onNavigate?: () => void;
+  isCollapsed: boolean
+  onCollapsedChange: (collapsed: boolean) => void
+  onNavigate?: () => void
 }) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const activeView = useTinaStore((state: TinaStore) => state.activeView);
-  const selectedCollection = useTinaStore(
-    (state: TinaStore) => state.selectedCollection,
-  );
-  const selectCollection = useTinaStore(
-    (state: TinaStore) => state.selectCollection,
-  );
-  const selectDocument = useTinaStore(
-    (state: TinaStore) => state.selectDocument,
-  );
-  const setActiveView = useTinaStore((state: TinaStore) => state.setActiveView);
+  const [searchQuery, setSearchQuery] = useState('')
+  const activeView = useTinaStore((state: TinaStore) => state.activeView)
+  const selectedCollection = useTinaStore((state: TinaStore) => state.selectedCollection)
+  const selectCollection = useTinaStore((state: TinaStore) => state.selectCollection)
+  const selectDocument = useTinaStore((state: TinaStore) => state.selectDocument)
+  const setActiveView = useTinaStore((state: TinaStore) => state.setActiveView)
 
   // Fetch collections from GraphQL - uses same query key as CollectionList for cache sharing
   const { data: collectionsData } = useQuery({
-    queryKey: ["collections"],
+    queryKey: ['collections'],
     queryFn: async () => {
       const query = gql`
         query GetCollections {
@@ -247,20 +270,20 @@ function CollectionsSidebar({
             }
           }
         }
-      `;
-      const result = (await request(API_URL, query)) as any;
-      return result.collections || [];
+      `
+      const result = (await request(API_URL, query)) as { collections: CollectionData[] }
+      return result.collections || []
     },
-  });
+  })
 
   // Fetch document counts - uses same query key as CollectionList for cache sharing
   const { data: collectionCounts } = useQuery({
-    queryKey: ["collectionCounts"],
+    queryKey: ['collectionCounts'],
     queryFn: async () => {
-      if (!collectionsData) return {};
-      const counts: Record<string, number> = {};
+      if (!collectionsData) return {}
+      const counts: Record<string, number> = {}
       await Promise.all(
-        collectionsData.map(async (col: any) => {
+        collectionsData.map(async (col) => {
           try {
             const query = gql`
               query GetDocumentCount($collection: String!) {
@@ -268,61 +291,53 @@ function CollectionsSidebar({
                   totalCount
                 }
               }
-            `;
+            `
             const data = (await request(API_URL, query, {
               collection: col.name,
-            })) as any;
-            counts[col.name] = data.documents.totalCount;
+            })) as DocumentCountResponse
+            counts[col.name] = data.documents.totalCount
           } catch {
-            counts[col.name] = 0;
+            counts[col.name] = 0
           }
         }),
-      );
-      return counts;
+      )
+      return counts
     },
     enabled: !!collectionsData && collectionsData.length > 0,
-  });
+  })
 
-  const collections = collectionsData || [];
-  const filteredCollections = collections.filter((c: any) =>
+  const collections = collectionsData || []
+  const filteredCollections = collections.filter((c) =>
     (c.label || c.name).toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  )
 
   const handleCollectionSelect = (name: string) => {
-    selectCollection(name);
-    selectDocument(null);
-    setActiveView("collections");
-    onNavigate?.();
-  };
+    selectCollection(name)
+    selectDocument(null)
+    setActiveView('collections')
+    onNavigate?.()
+  }
 
   const handleMediaClick = () => {
-    selectCollection(null);
-    selectDocument(null);
-    setActiveView("media");
-    onNavigate?.();
-  };
+    selectCollection(null)
+    selectDocument(null)
+    setActiveView('media')
+    onNavigate?.()
+  }
 
   return (
     <div
       className={`h-full bg-white border-r border-gray-200 flex flex-col transition-all duration-200 ${
-        isCollapsed ? "w-20" : "w-64"
+        isCollapsed ? 'w-20' : 'w-64'
       }`}
     >
       {/* Header */}
       <div className="p-4 border-b border-gray-200">
-        <div
-          className={`flex items-center gap-3 ${isCollapsed ? "justify-center" : ""}`}
-        >
+        <div className={`flex items-center gap-3 ${isCollapsed ? 'justify-center' : ''}`}>
           <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
             <TinaLogo className="w-6 h-6 text-white" />
           </div>
-          {!isCollapsed && (
-            <>
-              <span className="font-semibold text-gray-900 text-lg">
-                TinaCMS
-              </span>
-            </>
-          )}
+          {!isCollapsed && <span className="font-semibold text-gray-900 text-lg">TinaCMS</span>}
         </div>
 
         {/* Search */}
@@ -342,7 +357,7 @@ function CollectionsSidebar({
 
       {/* Collections List */}
       <div className="flex-1 overflow-y-auto">
-        <div className={isCollapsed ? "p-3 space-y-2" : "p-4 space-y-6"}>
+        <div className={isCollapsed ? 'p-3 space-y-2' : 'p-4 space-y-6'}>
           {/* Content Collections */}
           <div>
             {!isCollapsed && (
@@ -353,11 +368,12 @@ function CollectionsSidebar({
               </div>
             )}
             <div className="space-y-1">
-              {filteredCollections.map((collection: any) => {
-                const isActive = selectedCollection === collection.name;
-                const count = collectionCounts?.[collection.name];
+              {filteredCollections.map((collection: CollectionData) => {
+                const isActive = selectedCollection === collection.name
+                const count = collectionCounts?.[collection.name]
                 return (
                   <button
+                    type="button"
                     key={collection.name}
                     onClick={() => handleCollectionSelect(collection.name)}
                     title={
@@ -366,16 +382,14 @@ function CollectionsSidebar({
                         : undefined
                     }
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
-                      isCollapsed ? "justify-center" : ""
+                      isCollapsed ? 'justify-center' : ''
                     } ${
                       isActive
-                        ? "bg-orange-50 text-orange-600 border border-orange-200"
-                        : "hover:bg-gray-100 text-gray-700"
+                        ? 'bg-orange-50 text-orange-600 border border-orange-200'
+                        : 'hover:bg-gray-100 text-gray-700'
                     }`}
                   >
-                    <div
-                      className={isActive ? "text-orange-500" : "text-gray-400"}
-                    >
+                    <div className={isActive ? 'text-orange-500' : 'text-gray-400'}>
                       {getCollectionIcon(collection.name)}
                     </div>
                     {!isCollapsed && (
@@ -385,9 +399,7 @@ function CollectionsSidebar({
                         </span>
                         <span
                           className={`text-xs px-2 py-0.5 rounded font-medium ${
-                            isActive
-                              ? "bg-orange-100 text-orange-600"
-                              : "bg-gray-100 text-gray-500"
+                            isActive ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'
                           }`}
                         >
                           {count ?? 0}
@@ -395,7 +407,7 @@ function CollectionsSidebar({
                       </>
                     )}
                   </button>
-                );
+                )
               })}
             </div>
           </div>
@@ -409,31 +421,28 @@ function CollectionsSidebar({
             )}
             <div className="space-y-1">
               {(() => {
-                const isActive = activeView === "media";
+                const isActive = activeView === 'media'
                 return (
                   <button
+                    type="button"
                     onClick={handleMediaClick}
-                    title={isCollapsed ? "Media Manager" : undefined}
+                    title={isCollapsed ? 'Media Manager' : undefined}
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
-                      isCollapsed ? "justify-center" : ""
+                      isCollapsed ? 'justify-center' : ''
                     } ${
                       isActive
-                        ? "bg-orange-50 text-orange-600 border border-orange-200"
-                        : "hover:bg-gray-100 text-gray-700"
+                        ? 'bg-orange-50 text-orange-600 border border-orange-200'
+                        : 'hover:bg-gray-100 text-gray-700'
                     }`}
                   >
-                    <div
-                      className={isActive ? "text-orange-500" : "text-gray-400"}
-                    >
+                    <div className={isActive ? 'text-orange-500' : 'text-gray-400'}>
                       <Image className="w-4 h-4" />
                     </div>
                     {!isCollapsed && (
-                      <span className="text-sm flex-1 text-left">
-                        Media Manager
-                      </span>
+                      <span className="text-sm flex-1 text-left">Media Manager</span>
                     )}
                   </button>
-                );
+                )
               })()}
             </div>
           </div>
@@ -441,13 +450,12 @@ function CollectionsSidebar({
       </div>
 
       {/* Footer */}
-      <div
-        className={`border-t border-gray-200 ${isCollapsed ? "p-3" : "p-4"}`}
-      >
+      <div className={`border-t border-gray-200 ${isCollapsed ? 'p-3' : 'p-4'}`}>
         <button
-          title={isCollapsed ? "Settings" : undefined}
+          type="button"
+          title={isCollapsed ? 'Settings' : undefined}
           className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors hover:bg-gray-100 text-gray-500 ${
-            isCollapsed ? "justify-center" : ""
+            isCollapsed ? 'justify-center' : ''
           }`}
         >
           <Settings className="w-4 h-4" />
@@ -455,44 +463,33 @@ function CollectionsSidebar({
         </button>
       </div>
     </div>
-  );
+  )
 }
 
 /**
  * Breadcrumb navigation
  */
 function Breadcrumbs() {
-  const selectedCollection = useTinaStore(
-    (state: TinaStore) => state.selectedCollection,
-  );
-  const selectedDocument = useTinaStore(
-    (state: TinaStore) => state.selectedDocument,
-  );
-  const selectedFolder = useTinaStore(
-    (state: TinaStore) => state.selectedFolder,
-  );
-  const activeView = useTinaStore((state: TinaStore) => state.activeView);
-  const selectCollection = useTinaStore(
-    (state: TinaStore) => state.selectCollection,
-  );
-  const selectDocument = useTinaStore(
-    (state: TinaStore) => state.selectDocument,
-  );
-  const selectFolder = useTinaStore((state: TinaStore) => state.selectFolder);
+  const selectedCollection = useTinaStore((state: TinaStore) => state.selectedCollection)
+  const selectedDocument = useTinaStore((state: TinaStore) => state.selectedDocument)
+  const selectedFolder = useTinaStore((state: TinaStore) => state.selectedFolder)
+  const activeView = useTinaStore((state: TinaStore) => state.activeView)
+  const selectCollection = useTinaStore((state: TinaStore) => state.selectCollection)
+  const selectDocument = useTinaStore((state: TinaStore) => state.selectDocument)
+  const selectFolder = useTinaStore((state: TinaStore) => state.selectFolder)
 
-  const crumbs: { label: string; onClick?: () => void; isFolder?: boolean }[] =
-    [];
+  const crumbs: { label: string; onClick?: () => void; isFolder?: boolean }[] = []
 
-  if (activeView === "media") {
-    crumbs.push({ label: "Media" });
+  if (activeView === 'media') {
+    crumbs.push({ label: 'Media' })
   } else {
     crumbs.push({
-      label: "Collections",
+      label: 'Collections',
       onClick: () => {
-        selectCollection(null);
-        selectDocument(null);
+        selectCollection(null)
+        selectDocument(null)
       },
-    });
+    })
 
     if (selectedCollection) {
       crumbs.push({
@@ -500,121 +497,115 @@ function Breadcrumbs() {
         onClick:
           selectedDocument || selectedFolder
             ? () => {
-                selectFolder(null);
-                selectDocument(null);
+                selectFolder(null)
+                selectDocument(null)
               }
             : undefined,
-      });
+      })
     }
 
     // If viewing a folder (no document selected), show folder path
     if (selectedFolder && !selectedDocument) {
-      const folderSegments = selectedFolder.split("/");
-      folderSegments.forEach((folder, index) => {
-        const folderPath = folderSegments.slice(0, index + 1).join("/");
-        const isLastFolder = index === folderSegments.length - 1;
+      const folderSegments = selectedFolder.split('/')
+      folderSegments.forEach((folder: string, index: number) => {
+        const folderPath = folderSegments.slice(0, index + 1).join('/')
+        const isLastFolder = index === folderSegments.length - 1
         crumbs.push({
           label: folder,
           isFolder: true,
           onClick: isLastFolder ? undefined : () => selectFolder(folderPath),
-        });
-      });
+        })
+      })
     }
 
     // If viewing a document, show the full path with clickable folders
     if (selectedDocument) {
-      const pathSegments = selectedDocument.split("/");
-      const filename = pathSegments.pop() || selectedDocument;
+      const pathSegments = selectedDocument.split('/')
+      const filename = pathSegments.pop() || selectedDocument
 
       // Add folder segments (all but the last one which is the filename)
-      pathSegments.forEach((folder, index) => {
-        const folderPath = pathSegments.slice(0, index + 1).join("/");
+      pathSegments.forEach((folder: string, index: number) => {
+        const folderPath = pathSegments.slice(0, index + 1).join('/')
         crumbs.push({
           label: folder,
           isFolder: true,
           onClick: () => {
-            selectDocument(null);
-            selectFolder(folderPath);
+            selectDocument(null)
+            selectFolder(folderPath)
           },
-        });
-      });
+        })
+      })
 
       // Add the filename as the final crumb
       crumbs.push({
         label: filename,
-      });
+      })
     }
   }
 
   return (
     <div className="flex items-center gap-2 text-sm">
-      {crumbs.map((crumb, index) => (
-        <div key={index} className="flex items-center gap-2">
-          {index > 0 && <span className="text-gray-300">/</span>}
-          {crumb.onClick ? (
-            <button
-              onClick={crumb.onClick}
-              className={`transition-colors ${
-                crumb.isFolder
-                  ? "text-amber-600 hover:text-amber-800 flex items-center gap-1"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
-              {crumb.label}
-            </button>
-          ) : (
-            <span
-              className={`font-medium ${crumb.isFolder ? "text-amber-700 flex items-center gap-1" : "text-gray-900"}`}
-            >
-              {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
-              {crumb.label}
-            </span>
-          )}
-        </div>
-      ))}
+      {crumbs.map(
+        (crumb: { label: string; onClick?: () => void; isFolder?: boolean }, index: number) => (
+          <div key={index} className="flex items-center gap-2">
+            {index > 0 && <span className="text-gray-300">/</span>}
+            {crumb.onClick ? (
+              <button
+                type="button"
+                onClick={crumb.onClick}
+                className={`transition-colors ${
+                  crumb.isFolder
+                    ? 'text-amber-600 hover:text-amber-800 flex items-center gap-1'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
+                {crumb.label}
+              </button>
+            ) : (
+              <span
+                className={`font-medium ${crumb.isFolder ? 'text-amber-700 flex items-center gap-1' : 'text-gray-900'}`}
+              >
+                {crumb.isFolder && <Folder className="w-3.5 h-3.5" />}
+                {crumb.label}
+              </span>
+            )}
+          </div>
+        ),
+      )}
     </div>
-  );
+  )
 }
 
 function TinaAdminContent() {
-  const activeView = useTinaStore((state: TinaStore) => state.activeView);
-  const selectedCollection = useTinaStore(
-    (state: TinaStore) => state.selectedCollection,
-  );
-  const selectedDocument = useTinaStore(
-    (state: TinaStore) => state.selectedDocument,
-  );
-  const selectCollection = useTinaStore(
-    (state: TinaStore) => state.selectCollection,
-  );
-  const selectDocument = useTinaStore(
-    (state: TinaStore) => state.selectDocument,
-  );
+  const activeView = useTinaStore((state: TinaStore) => state.activeView)
+  const selectedCollection = useTinaStore((state: TinaStore) => state.selectedCollection)
+  const selectedDocument = useTinaStore((state: TinaStore) => state.selectedDocument)
+  const selectCollection = useTinaStore((state: TinaStore) => state.selectCollection)
+  const selectDocument = useTinaStore((state: TinaStore) => state.selectDocument)
 
-  const [collectionsSidebarCollapsed, setCollectionsSidebarCollapsed] =
-    useState(false);
-  const [contentPanelOpen, setContentPanelOpen] = useState(true);
-  const [contentPanelWidth, setContentPanelWidth] = useState(400);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isResizing, setIsResizing] = useState(false);
+  const [collectionsSidebarCollapsed, setCollectionsSidebarCollapsed] = useState(false)
+  const [contentPanelOpen, setContentPanelOpen] = useState(true)
+  const [contentPanelWidth, setContentPanelWidth] = useState(400)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isResizing, setIsResizing] = useState(false)
 
-  const resizeRef = useRef<HTMLDivElement>(null);
-  const minWidth = 320;
-  const maxWidth = 800;
+  const resizeRef = useRef<HTMLDivElement>(null)
+  const minWidth = 320
+  const maxWidth = 800
 
   // Get preview URL from config or detect from current location
-  const config = (window as any).__TINA_CONFIG__;
+  const config = getTinaConfig()
   // If we're at /admin, the preview is the root of the same origin
   const defaultPreviewUrl =
-    typeof window !== "undefined"
+    typeof window !== 'undefined'
       ? `${window.location.protocol}//${window.location.host}`
-      : "http://localhost:3000";
-  const previewUrl = config?.previewUrl || defaultPreviewUrl;
+      : 'http://localhost:3000'
+  const previewUrl = config?.previewUrl || defaultPreviewUrl
 
   // Fetch collections for visual editor
   const { data: collectionsData } = useQuery({
-    queryKey: ["collections"],
+    queryKey: ['collections'],
     queryFn: async () => {
       const data = (await request(
         API_URL,
@@ -630,128 +621,134 @@ function TinaAdminContent() {
         `,
       )) as {
         collections: Array<{
-          name: string;
-          label: string;
-          path: string;
-          format: string;
-        }>;
-      };
-      return data.collections;
+          name: string
+          label: string
+          path: string
+          format: string
+        }>
+      }
+      return data.collections
     },
-  });
+  })
+
+  interface CollectionWithFormat {
+    name: string
+    label: string
+    path: string
+    format: string
+  }
+
+  interface ConfigCollection {
+    name: string
+    ui?: {
+      router?: unknown
+      urlBuilder?: (doc: { document: string }) => string
+    }
+  }
 
   // Map collections for visual editor with routers from config
-  const collectionsWithRouters = (collectionsData || []).map((col) => {
+  const collectionsWithRouters = (collectionsData || []).map((col: CollectionWithFormat) => {
     // Get router from config if available
-    const configCollection = config?.collections?.find(
-      (c: any) => c.name === col.name,
-    );
+    const configCollection = config?.collections?.find((c: ConfigCollection) => c.name === col.name)
     return {
       ...col,
       ui: configCollection?.ui,
-    };
-  });
+    }
+  })
 
   // Get current form data from store for visual editing sync
-  const activeFormId = useTinaStore((state: TinaStore) => state.activeFormId);
-  const forms = useTinaStore((state: TinaStore) => state.forms);
-  const formSyncVersion = useTinaStore(
-    (state: TinaStore) => state.formSyncVersion,
-  );
-  const activeFormData = activeFormId ? forms[activeFormId]?.values : undefined;
+  const activeFormId = useTinaStore((state: TinaStore) => state.activeFormId)
+  const forms = useTinaStore((state: TinaStore) => state.forms)
+  const formSyncVersion = useTinaStore((state: TinaStore) => state.formSyncVersion)
+  const activeFormData = activeFormId ? forms[activeFormId]?.values : undefined
 
   // Debug: Log form data changes
   useEffect(() => {
-    console.log("[TinaAdmin] Form data updated:", {
+    console.log('[TinaAdmin] Form data updated:', {
       activeFormId,
       hasActiveFormData: !!activeFormData,
       activeFormData,
       formsCount: Object.keys(forms).length,
-    });
-  }, [activeFormId, activeFormData, forms]);
+    })
+  }, [activeFormId, activeFormData, forms])
 
   // Debug: Log config and collections to verify urlBuilder is available
   useEffect(() => {
-    console.log("[TinaAdmin] Window config:", config);
-    console.log("[TinaAdmin] Collections from config:", config?.collections);
-    console.log(
-      "[TinaAdmin] Collections with routers:",
-      collectionsWithRouters,
-    );
+    console.log('[TinaAdmin] Window config:', config)
+    console.log('[TinaAdmin] Collections from config:', config?.collections)
+    console.log('[TinaAdmin] Collections with routers:', collectionsWithRouters)
     if (config?.collections?.[0]?.ui?.urlBuilder) {
       console.log(
-        "[TinaAdmin] urlBuilder is a function:",
+        '[TinaAdmin] urlBuilder is a function:',
         typeof config.collections[0].ui.urlBuilder,
-      );
+      )
     }
-  }, [config, collectionsWithRouters]);
+  }, [config, collectionsWithRouters])
 
   // Handle document selection from visual editor
   const handleDocumentSelect = useCallback(
     (info: { collection: string; document: string; folder?: string }) => {
-      selectCollection(info.collection);
+      selectCollection(info.collection)
       // Build the relative path for the document
-      const docPath = info.folder
-        ? `${info.folder}/${info.document}`
-        : info.document;
-      selectDocument(docPath);
+      const docPath = info.folder ? `${info.folder}/${info.document}` : info.document
+      selectDocument(docPath)
     },
     [selectCollection, selectDocument],
-  );
+  )
 
   // Get focusField action from store
-  const focusField = useTinaStore((state: TinaStore) => state.focusField);
+  const focusField = useTinaStore((state: TinaStore) => state.focusField)
 
   // Handle field selection from visual editor (click-to-edit)
   const handleFieldSelect = useCallback(
     (fieldPath: string) => {
-      console.log("[TinaAdmin] Field selected:", fieldPath);
-      focusField(fieldPath);
+      console.log('[TinaAdmin] Field selected:', fieldPath)
+      focusField(fieldPath)
     },
     [focusField],
-  );
+  )
 
   // Handle resize drag
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizing(true);
-  }, []);
+    e.preventDefault()
+    setIsResizing(true)
+  }, [])
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizing) return;
+      if (!isResizing) return
 
       // Calculate new width based on mouse position
-      const sidebarWidth = collectionsSidebarCollapsed ? 80 : 256; // w-20 or w-64
-      const newWidth = e.clientX - sidebarWidth;
+      const sidebarWidth = collectionsSidebarCollapsed ? 80 : 256 // w-20 or w-64
+      const newWidth = e.clientX - sidebarWidth
 
       // Clamp to min/max
-      const clampedWidth = Math.min(Math.max(newWidth, minWidth), maxWidth);
-      setContentPanelWidth(clampedWidth);
-    };
+      const clampedWidth = Math.min(Math.max(newWidth, minWidth), maxWidth)
+      setContentPanelWidth(clampedWidth)
+    }
 
     const handleMouseUp = () => {
-      setIsResizing(false);
-    };
+      setIsResizing(false)
+    }
 
     if (isResizing) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = 'col-resize'
+      document.body.style.userSelect = 'none'
     }
 
     return () => {
-      document.removeEventListener("mousemove", handleMouseMove);
-      document.removeEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    };
-  }, [isResizing, collectionsSidebarCollapsed]);
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+  }, [isResizing, collectionsSidebarCollapsed])
 
   const toggleFullscreen = useCallback(() => {
-    setIsFullscreen((prev) => !prev);
-  }, []);
+    setIsFullscreen((prev) => !prev)
+  }, [])
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -764,39 +761,26 @@ function TinaAdminContent() {
       {/* Content Panel */}
       <div
         className={`overflow-hidden border-r border-gray-200 bg-white transition-all duration-200 relative ${
-          contentPanelOpen ? "" : "w-0"
-        } ${isFullscreen ? "flex-1" : ""}`}
+          contentPanelOpen ? '' : 'w-0'
+        } ${isFullscreen ? 'flex-1' : ''}`}
         style={{
-          width: isFullscreen
-            ? undefined
-            : contentPanelOpen
-              ? `${contentPanelWidth}px`
-              : "0px",
+          width: isFullscreen ? undefined : contentPanelOpen ? `${contentPanelWidth}px` : '0px',
         }}
       >
         {contentPanelOpen && (
           <div className="h-full flex flex-col">
-            {activeView === "collections" && (
-              <>
-                {!selectedDocument ? (
-                  <CollectionList
-                    collection={selectedCollection}
-                    isFullscreen={isFullscreen}
-                    onToggleFullscreen={toggleFullscreen}
-                  />
-                ) : (
-                  <DocumentEditor
-                    isFullscreen={isFullscreen}
-                    onToggleFullscreen={toggleFullscreen}
-                  />
-                )}
-              </>
-            )}
-            {activeView === "media" && (
-              <MediaManager
-                isFullscreen={isFullscreen}
-                onToggleFullscreen={toggleFullscreen}
-              />
+            {activeView === 'collections' &&
+              (selectedDocument ? (
+                <DocumentEditor isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
+              ) : (
+                <CollectionList
+                  collection={selectedCollection}
+                  isFullscreen={isFullscreen}
+                  onToggleFullscreen={toggleFullscreen}
+                />
+              ))}
+            {activeView === 'media' && (
+              <MediaManager isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
             )}
           </div>
         )}
@@ -807,17 +791,15 @@ function TinaAdminContent() {
             ref={resizeRef}
             onMouseDown={handleMouseDown}
             className={`absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-orange-300 transition-colors ${
-              isResizing ? "bg-orange-400" : "bg-transparent"
+              isResizing ? 'bg-orange-400' : 'bg-transparent'
             }`}
           >
             <div
               className={`absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 w-4 h-8 flex items-center justify-center rounded bg-gray-200 border border-gray-300 opacity-0 group-hover:opacity-100 transition-opacity ${
-                isResizing ? "opacity-100 bg-orange-400 border-orange-400" : ""
+                isResizing ? 'opacity-100 bg-orange-400 border-orange-400' : ''
               }`}
             >
-              <GripVertical
-                className={`h-3 w-3 ${isResizing ? "text-white" : "text-gray-500"}`}
-              />
+              <GripVertical className={`h-3 w-3 ${isResizing ? 'text-white' : 'text-gray-500'}`} />
             </div>
           </div>
         )}
@@ -829,14 +811,14 @@ function TinaAdminContent() {
           {/* Top bar */}
           <div className="h-12 bg-white border-b border-gray-200 flex items-center px-4 gap-3">
             <button
-              onClick={() =>
-                setCollectionsSidebarCollapsed(!collectionsSidebarCollapsed)
-              }
+              type="button"
+              onClick={() => setCollectionsSidebarCollapsed(!collectionsSidebarCollapsed)}
               className="text-gray-400 hover:text-gray-600"
             >
               <Menu className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => setContentPanelOpen(!contentPanelOpen)}
               className="text-gray-400 hover:text-gray-600"
             >
@@ -876,5 +858,5 @@ function TinaAdminContent() {
         </div>
       )}
     </div>
-  );
+  )
 }

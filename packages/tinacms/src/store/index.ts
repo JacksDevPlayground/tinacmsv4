@@ -1,39 +1,42 @@
-import { create } from "zustand";
-import { devtools, persist } from "zustand/middleware";
-import type { FieldPlugin, MediaPlugin } from "@tinacms/core";
-import { createAuthSlice, type AuthSlice } from "./auth";
-import { createFormsSlice, type FormsSlice } from "./forms";
-import { createMediaSlice, type MediaSlice } from "./media";
-import { createUISlice, type UISlice } from "./ui";
-import { createDraftSlice, type DraftSlice, type Revision } from "./draft";
-import { createBranchSlice, type BranchSlice } from "./branch";
+import type { FieldPlugin, MediaPlugin } from '@tinacms/core'
+import { create } from 'zustand'
+import { devtools, persist } from 'zustand/middleware'
+import { type AuthSlice, createAuthSlice } from './auth'
+import { type BranchSlice, createBranchSlice } from './branch'
 import {
-  createDocumentsSlice,
-  type DocumentsSlice,
-  type DocumentInfo,
   type CollectionDocuments,
-} from "./documents";
+  type DocumentInfo,
+  type DocumentsSlice,
+  createDocumentsSlice,
+} from './documents'
+import { type DraftSlice, type Revision, createDraftSlice } from './draft'
+import { type FormsSlice, createFormsSlice } from './forms'
+import { type MediaSlice, createMediaSlice } from './media'
 import {
-  createNavigationSlice,
-  type NavigationSlice,
   type NavigationSegment,
+  type NavigationSlice,
   type PanelState,
-} from "./navigation";
+  createNavigationSlice,
+} from './navigation'
+import { type UISlice, createUISlice } from './ui'
 
 // Re-export types
-export type { Revision } from "./draft";
-export type { DocumentInfo, CollectionDocuments } from "./documents";
-export type { NavigationSegment, PanelState } from "./navigation";
+export type { Revision } from './draft'
+export type { DocumentInfo, CollectionDocuments } from './documents'
+export type { NavigationSegment, PanelState } from './navigation'
+
+// biome-ignore lint/suspicious/noExplicitAny: FieldPlugin variance requires any for registration
+type AnyFieldPlugin = FieldPlugin<any>
 
 // Plugins slice
 export interface PluginsSlice {
-  fieldPlugins: Record<string, FieldPlugin<any>>;
-  mediaPlugin: MediaPlugin | null;
-  registerFieldPlugin: (plugin: FieldPlugin<any>) => void;
-  unregisterFieldPlugin: (name: string) => void;
-  getFieldPlugin: (name: string) => FieldPlugin<any> | undefined;
-  registerMediaPlugin: (plugin: MediaPlugin) => void;
-  getMediaPlugin: () => MediaPlugin | null;
+  fieldPlugins: Record<string, FieldPlugin<unknown>>
+  mediaPlugin: MediaPlugin | null
+  registerFieldPlugin: (plugin: AnyFieldPlugin) => void
+  unregisterFieldPlugin: (name: string) => void
+  getFieldPlugin: (name: string) => FieldPlugin<unknown> | undefined
+  registerMediaPlugin: (plugin: MediaPlugin) => void
+  getMediaPlugin: () => MediaPlugin | null
 }
 
 // Combined store type
@@ -45,22 +48,22 @@ export type TinaStore = AuthSlice &
   BranchSlice &
   DocumentsSlice &
   NavigationSlice &
-  PluginsSlice;
+  PluginsSlice
 
 // State to persist (auth, UI preferences, draft revisions, and branch settings)
 type PersistedState = Pick<
   TinaStore,
-  | "user"
-  | "token"
-  | "isAuthenticated"
-  | "theme"
-  | "sidebarOpen"
-  | "revisions"
-  | "autoSaveEnabled"
-  | "maxRevisionsPerDocument"
-  | "enabled"
-  | "currentBranch"
->;
+  | 'user'
+  | 'token'
+  | 'isAuthenticated'
+  | 'theme'
+  | 'sidebarOpen'
+  | 'revisions'
+  | 'autoSaveEnabled'
+  | 'maxRevisionsPerDocument'
+  | 'enabled'
+  | 'currentBranch'
+>
 
 // Create the main Zustand store with middlewares: persist -> devtools
 export const useTinaStore = create<TinaStore>()(
@@ -95,26 +98,25 @@ export const useTinaStore = create<TinaStore>()(
         fieldPlugins: {},
         mediaPlugin: null,
 
-        registerFieldPlugin: (plugin: FieldPlugin<any>) =>
+        registerFieldPlugin: (plugin: AnyFieldPlugin) =>
           set((state) => ({
-            fieldPlugins: { ...state.fieldPlugins, [plugin.name]: plugin },
+            fieldPlugins: { ...state.fieldPlugins, [plugin.name]: plugin as FieldPlugin<unknown> },
           })),
 
         unregisterFieldPlugin: (name: string) =>
           set((state) => {
-            const { [name]: removed, ...remainingPlugins } = state.fieldPlugins;
-            return { fieldPlugins: remainingPlugins };
+            const { [name]: removed, ...remainingPlugins } = state.fieldPlugins
+            return { fieldPlugins: remainingPlugins }
           }),
 
         getFieldPlugin: (name: string) => get().fieldPlugins[name],
 
-        registerMediaPlugin: (plugin: MediaPlugin) =>
-          set({ mediaPlugin: plugin }),
+        registerMediaPlugin: (plugin: MediaPlugin) => set({ mediaPlugin: plugin }),
 
         getMediaPlugin: () => get().mediaPlugin,
       }),
       {
-        name: "tina-store",
+        name: 'tina-store',
         // Persist auth, UI preferences, draft revisions, and branch settings
         partialize: (state): PersistedState => ({
           user: state.user,
@@ -132,6 +134,6 @@ export const useTinaStore = create<TinaStore>()(
         }),
       },
     ),
-    { name: "TinaCMS Store" },
+    { name: 'TinaCMS Store' },
   ),
-);
+)

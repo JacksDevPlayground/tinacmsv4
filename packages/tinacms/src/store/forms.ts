@@ -1,23 +1,23 @@
-import { StateCreator } from "zustand";
-import type { FormState } from "../types";
+import type { StateCreator } from 'zustand'
+import type { FormState } from '../types'
 
 export interface FormsSlice {
-  forms: Record<string, FormState>;
-  activeFormId: string | null;
+  forms: Record<string, FormState>
+  activeFormId: string | null
   /** Version counter that increments on save to force iframe sync */
-  formSyncVersion: number;
+  formSyncVersion: number
 
   // Actions
-  registerForm: (form: FormState) => void;
-  unregisterForm: (formId: string) => void;
-  updateFormValues: (formId: string, values: Record<string, unknown>) => void;
+  registerForm: (form: FormState) => void
+  unregisterForm: (formId: string) => void
+  updateFormValues: (formId: string, values: Record<string, unknown>) => void
   /** Sync form values to store without marking as dirty (for post-save sync to iframe) */
-  syncFormValues: (formId: string, values: Record<string, unknown>) => void;
-  updateFormField: (formId: string, fieldName: string, value: unknown) => void;
-  setFormErrors: (formId: string, errors: Record<string, string>) => void;
-  setFormSubmitting: (formId: string, isSubmitting: boolean) => void;
-  resetForm: (formId: string) => void;
-  setActiveForm: (formId: string | null) => void;
+  syncFormValues: (formId: string, values: Record<string, unknown>) => void
+  updateFormField: (formId: string, fieldName: string, value: unknown) => void
+  setFormErrors: (formId: string, errors: Record<string, string>) => void
+  setFormSubmitting: (formId: string, isSubmitting: boolean) => void
+  resetForm: (formId: string) => void
+  setActiveForm: (formId: string | null) => void
 }
 
 export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
@@ -32,16 +32,16 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
 
   unregisterForm: (formId: string) =>
     set((state) => {
-      const { [formId]: removed, ...remainingForms } = state.forms;
+      const { [formId]: removed, ...remainingForms } = state.forms
       return {
         forms: remainingForms,
         activeFormId: state.activeFormId === formId ? null : state.activeFormId,
-      };
+      }
     }),
 
   updateFormValues: (formId: string, values: Record<string, unknown>) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       return {
         forms: {
           ...state.forms,
@@ -51,14 +51,14 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
             isDirty: true,
           },
         },
-      };
+      }
     }),
 
   syncFormValues: (formId: string, values: Record<string, unknown>) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       // Create a new object reference to ensure React detects the change
-      const newValues = { ...values };
+      const newValues = { ...values }
       return {
         forms: {
           ...state.forms,
@@ -71,12 +71,12 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
         },
         // Increment version to force iframe sync
         formSyncVersion: state.formSyncVersion + 1,
-      };
+      }
     }),
 
   updateFormField: (formId: string, fieldName: string, value: unknown) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       return {
         forms: {
           ...state.forms,
@@ -89,12 +89,12 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
             isDirty: true,
           },
         },
-      };
+      }
     }),
 
   setFormErrors: (formId: string, errors: Record<string, string>) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       return {
         forms: {
           ...state.forms,
@@ -103,12 +103,12 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
             errors,
           },
         },
-      };
+      }
     }),
 
   setFormSubmitting: (formId: string, isSubmitting: boolean) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       return {
         forms: {
           ...state.forms,
@@ -117,12 +117,12 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
             isSubmitting,
           },
         },
-      };
+      }
     }),
 
   resetForm: (formId: string) =>
     set((state) => {
-      if (!state.forms[formId]) return state;
+      if (!state.forms[formId]) return state
       return {
         forms: {
           ...state.forms,
@@ -133,8 +133,8 @@ export const createFormsSlice: StateCreator<FormsSlice> = (set, get) => ({
             errors: {},
           },
         },
-      };
+      }
     }),
 
   setActiveForm: (formId: string | null) => set({ activeFormId: formId }),
-});
+})

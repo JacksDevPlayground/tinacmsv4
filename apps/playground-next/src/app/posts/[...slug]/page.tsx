@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
-import { client } from "@/tina/__generated__/client";
-import { PostClient, POST_QUERY } from "./PostClient";
+import { client } from '@/tina/__generated__/client'
+import { notFound } from 'next/navigation'
+import { POST_QUERY, PostClient } from './PostClient'
 
 interface PostPageProps {
-  params: Promise<{ slug: string[] }>;
+  params: Promise<{ slug: string[] }>
 }
 
 /**
@@ -13,26 +13,20 @@ interface PostPageProps {
  * then passes it to PostClient which uses useTina for live editing.
  */
 export default async function PostPage({ params }: PostPageProps) {
-  const { slug } = await params;
-  const relativePath = `${slug.join("/")}.mdx`;
+  const { slug } = await params
+  const relativePath = `${slug.join('/')}.mdx`
 
   try {
-    const post = await client.getPosts(relativePath);
+    const post = await client.getPosts(relativePath)
 
     if (!post) {
-      notFound();
+      notFound()
     }
 
     // Pass the data to the client component in the format useTina expects
-    return (
-      <PostClient
-        data={{ getPosts: post }}
-        query={POST_QUERY}
-        variables={{ relativePath }}
-      />
-    );
+    return <PostClient data={{ getPosts: post }} query={POST_QUERY} variables={{ relativePath }} />
   } catch (error) {
-    console.error("Error fetching post:", error);
-    notFound();
+    console.error('Error fetching post:', error)
+    notFound()
   }
 }

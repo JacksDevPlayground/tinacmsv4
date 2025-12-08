@@ -12,14 +12,12 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": [
-    "dist"
-  ],
+  "files": ["dist"],
   "scripts": {
     "build": "bun run build.ts && bun run build:types",
     "build:types": "tsc --emitDeclarationOnly --declaration --outDir dist",
     "dev": "bun run build.ts --watch",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "biome check .",
     "check-types": "tsc --noEmit",
     "test": "bun test"
   },

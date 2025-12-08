@@ -1,18 +1,18 @@
-import * as React from "react";
-import { cn } from "../utils/cn";
-import { Label } from "../components/label";
+import type * as React from 'react'
+import { Label } from '../components/label'
+import { cn } from '../utils/cn'
 
 // =============================================================================
 // FieldWrapper - Container for form fields
 // =============================================================================
 
 export interface FieldWrapperProps {
-  children: React.ReactNode;
-  className?: string;
+  children: React.ReactNode
+  className?: string
 }
 
 export function FieldWrapper({ children, className }: FieldWrapperProps) {
-  return <div className={cn("space-y-2", className)}>{children}</div>;
+  return <div className={cn('space-y-2', className)}>{children}</div>
 }
 
 // =============================================================================
@@ -20,24 +20,19 @@ export function FieldWrapper({ children, className }: FieldWrapperProps) {
 // =============================================================================
 
 export interface FieldLabelProps {
-  htmlFor?: string;
-  children: React.ReactNode;
-  required?: boolean;
-  className?: string;
+  htmlFor?: string
+  children: React.ReactNode
+  required?: boolean
+  className?: string
 }
 
-export function FieldLabel({
-  htmlFor,
-  children,
-  required,
-  className,
-}: FieldLabelProps) {
+export function FieldLabel({ htmlFor, children, required, className }: FieldLabelProps) {
   return (
-    <Label htmlFor={htmlFor} className={cn("block", className)}>
+    <Label htmlFor={htmlFor} className={cn('block', className)}>
       {children}
       {required && <span className="ml-1 text-destructive">*</span>}
     </Label>
-  );
+  )
 }
 
 // =============================================================================
@@ -45,17 +40,12 @@ export function FieldLabel({
 // =============================================================================
 
 export interface FieldDescriptionProps {
-  children: React.ReactNode;
-  className?: string;
+  children: React.ReactNode
+  className?: string
 }
 
-export function FieldDescription({
-  children,
-  className,
-}: FieldDescriptionProps) {
-  return (
-    <p className={cn("text-sm text-muted-foreground", className)}>{children}</p>
-  );
+export function FieldDescription({ children, className }: FieldDescriptionProps) {
+  return <p className={cn('text-sm text-muted-foreground', className)}>{children}</p>
 }
 
 // =============================================================================
@@ -63,18 +53,14 @@ export function FieldDescription({
 // =============================================================================
 
 export interface FieldErrorProps {
-  children?: React.ReactNode;
-  className?: string;
+  children?: React.ReactNode
+  className?: string
 }
 
 export function FieldError({ children, className }: FieldErrorProps) {
-  if (!children) return null;
+  if (!children) return null
 
-  return (
-    <p className={cn("text-sm font-medium text-destructive", className)}>
-      {children}
-    </p>
-  );
+  return <p className={cn('text-sm font-medium text-destructive', className)}>{children}</p>
 }
 
 // =============================================================================
@@ -82,13 +68,13 @@ export function FieldError({ children, className }: FieldErrorProps) {
 // =============================================================================
 
 export interface FieldProps {
-  name: string;
-  label?: string;
-  description?: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-  className?: string;
+  name: string
+  label?: string
+  description?: string
+  error?: string
+  required?: boolean
+  children: React.ReactNode
+  className?: string
 }
 
 export function Field({
@@ -111,5 +97,5 @@ export function Field({
       {description && <FieldDescription>{description}</FieldDescription>}
       {error && <FieldError>{error}</FieldError>}
     </FieldWrapper>
-  );
+  )
 }
